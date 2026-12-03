@@ -58,18 +58,18 @@ TEST_F(CViewTest, zoomIsLimited) {
     expectBox({0, 250, 1000, 500});
 }
 
-TEST_F(CViewTest, zoomingCantMoveTheImageAway) {
+TEST_F(CViewTest, zoomingStopsAtTheEdges) {
     m_view.setImageSize({2000, 1000});
 
-    // above the image, but it fits vertically
+    // above the image
     m_view.zoomTo(1, {500, 100});
-    expectBox({-500, 0, 2000, 1000});
+    expectBox({-500, 400, 2000, 1000});
 
     m_view.fit();
 
-    // left of the window
+    // so far left of the window, its left edge would be past the middle
     m_view.zoomTo(1, {-500, 500});
-    expectBox({0, 0, 2000, 1000});
+    expectBox({500, 0, 2000, 1000});
 }
 
 TEST_F(CViewTest, zoomOutlivesSmallerWindows) {
@@ -94,19 +94,19 @@ TEST_F(CViewTest, moveFollowsTheCursor) {
     m_view.zoomTo(1, {500, 500});
     m_view.move({100, 100});
 
-    // it fits vertically
-    expectBox({-400, 0, 2000, 1000});
+    expectBox({-400, 100, 2000, 1000});
 }
 
 TEST_F(CViewTest, moveStopsAtTheEdges) {
     m_view.setImageSize({2000, 1000});
     m_view.zoomTo(1, {500, 500});
 
+    // the edges stop in the middle
     m_view.move({10000, 0});
-    expectBox({0, 0, 2000, 1000});
+    expectBox({500, 0, 2000, 1000});
 
     m_view.move({-10000, 0});
-    expectBox({-1000, 0, 2000, 1000});
+    expectBox({-1500, 0, 2000, 1000});
 }
 
 TEST_F(CViewTest, fittingImagesDontMove) {

@@ -19,7 +19,7 @@ class CView {
     // keeps what's at pos where it is. Not smaller than fitting
     void zoomTo(double zoom, const Hyprutils::Math::Vector2D& pos);
 
-    // as far as it can, by delta in the window
+    // as far as it can, by delta in the window. Not while fitting
     void   move(const Hyprutils::Math::Vector2D& delta);
 
     double zoom() const;
@@ -31,7 +31,7 @@ class CView {
   private:
     double fitZoom() const;
 
-    // the image can't leave the window, and it's in the middle of it if it fits
+    // an edge of the image can go up to the middle of the window, but not past it
     void                      clamp();
 
     Hyprutils::Math::Vector2D m_imageSize;

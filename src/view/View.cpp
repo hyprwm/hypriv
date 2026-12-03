@@ -6,15 +6,7 @@ using namespace Hyprutils::Math;
 
 constexpr double MAX_ZOOM = 32;
 
-// halfWindow is in the image at 100%
-static double clampAxis(double center, double image, double halfWindow) {
-    if (image <= halfWindow * 2)
-        return image / 2;
-
-    return std::clamp(center, halfWindow, image - halfWindow);
-}
-
-void CView::setImageSize(const Vector2D& size) {
+void             CView::setImageSize(const Vector2D& size) {
     m_imageSize = size;
     fit();
 }
@@ -54,6 +46,9 @@ void CView::zoomTo(double zoom, const Vector2D& pos) {
 }
 
 void CView::move(const Vector2D& delta) {
+    if (m_fitting)
+        return;
+
     m_center -= delta / m_zoom;
     clamp();
 }
@@ -78,7 +73,5 @@ double CView::fitZoom() const {
 }
 
 void CView::clamp() {
-    const auto HALF_WINDOW = m_windowSize / 2 / m_zoom;
-
-    m_center = {clampAxis(m_center.x, m_imageSize.x, HALF_WINDOW.x), clampAxis(m_center.y, m_imageSize.y, HALF_WINDOW.y)};
+    m_center = m_center.clamp({}, m_imageSize);
 }
