@@ -1,4 +1,5 @@
 #include "Viewer.hpp"
+#include "DetailsPanel.hpp"
 #include "StatusBar.hpp"
 
 #include "../helpers/Logger.hpp"
@@ -8,6 +9,7 @@
 #include <hyprtoolkit/element/Image.hpp>
 #include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
+#include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/element/ScrollArea.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
@@ -51,10 +53,10 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
                  ->scrollY(true)
                  ->blockUserScroll(true)
                  ->showScrollbar(false)
-                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})
+                 ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})
                  ->commence();
 
-    // whatever the status bar doesn't take
+    // whatever the details and the status bar don't take
     m_area->setGrow(true);
 
     // where the image is. Not the image itself, resizing that would reload it. Empty until it's loaded
@@ -78,10 +80,16 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
     m_error->setPositionFlag(IElement::HT_POSITION_FLAG_CENTER, true);
     m_error->setVisible(false);
 
-    m_statusBar = makeUnique<CStatusBar>(backend);
+    m_statusBar    = makeUnique<CStatusBar>(backend, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
+    m_detailsPanel = makeUnique<CDetailsPanel>(backend);
+
+    const auto CONTENT = CRowLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    CONTENT->setGrow(true);
+    CONTENT->addChild(m_area);
+    CONTENT->addChild(m_detailsPanel->element());
 
     const auto LAYOUT = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
-    LAYOUT->addChild(m_area);
+    LAYOUT->addChild(CONTENT);
     LAYOUT->addChild(m_statusBar->element());
 
     m_window->m_rootElement->addChild(BACKGROUND);
@@ -92,6 +100,8 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
 
     initInput();
     updateStatus();
+    updateDetails();
+    setDetailsShown(false);
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
 
@@ -159,6 +169,7 @@ void CViewer::onLoaded(const SImageLoadEvent& event) {
     }
 
     m_pixelSize = event.pixelSize;
+    updateDetails();
 
     // at 100%, a pixel of the image is one on the screen
     m_view.setImageSize(event.pixelSize / m_window->scale());
@@ -187,8 +198,15 @@ void CViewer::onKey(const Input::SKeyboardKeyEvent& event) {
         case XKB_KEY_Right: moveBy({-MOVE_STEP, 0.0}); break;
         case XKB_KEY_Up: moveBy({0.0, MOVE_STEP}); break;
         case XKB_KEY_Down: moveBy({0.0, -MOVE_STEP}); break;
-        case XKB_KEY_q:
-        case XKB_KEY_Escape: m_events.closed.emit(); break;
+        case XKB_KEY_i: setDetailsShown(!m_detailsPanel->element()->visible()); break;
+        case XKB_KEY_Escape:
+            // not right away, the details might be in the way
+            if (m_detailsPanel->element()->visible())
+                setDetailsShown(false);
+            else
+                m_events.closed.emit();
+            break;
+        case XKB_KEY_q: m_events.closed.emit(); break;
         default: break;
     }
 }
@@ -246,4 +264,13 @@ void CViewer::update() {
 
 void CViewer::updateStatus() {
     m_statusBar->setText(UI::statusText(std::filesystem::path{m_path}.filename().string(), m_details, m_pixelSize, m_view.zoom()));
+}
+
+void CViewer::updateDetails() {
+    m_detailsPanel->setSections(UI::detailSections(std::filesystem::path{m_path}.filename().string(), m_details, m_pixelSize));
+}
+
+void CViewer::setDetailsShown(bool shown) {
+    m_detailsPanel->element()->setVisible(shown);
+    m_statusBar->setDetailsShown(shown);
 }

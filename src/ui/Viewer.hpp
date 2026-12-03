@@ -27,6 +27,7 @@ namespace Hyprtoolkit {
     struct SImageLoadEvent;
 }
 
+class CDetailsPanel;
 class CStatusBar;
 
 // a window with an image in it
@@ -67,6 +68,8 @@ class CViewer {
     // shows the image where the view says
     void                                update();
     void                                updateStatus();
+    void                                updateDetails();
+    void                                setDetailsShown(bool shown);
 
     SP<Hyprtoolkit::IWindow>            m_window;
     SP<Hyprtoolkit::CScrollAreaElement> m_area;
@@ -76,6 +79,7 @@ class CViewer {
     // if it can't be loaded
     SP<Hyprtoolkit::CTextElement> m_error;
     UP<CStatusBar>                m_statusBar;
+    UP<CDetailsPanel>             m_detailsPanel;
 
     std::string                   m_path;
     std::optional<Info::SDetails> m_details;

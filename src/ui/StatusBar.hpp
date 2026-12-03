@@ -2,6 +2,7 @@
 
 #include "../helpers/Memory.hpp"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -25,19 +26,23 @@ namespace UI {
     std::string statusText(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Hyprutils::Math::Vector2D>& pixelSize, double zoom);
 }
 
+class CBarButton;
+
 // along the bottom of the window
 class CStatusBar {
   public:
-    CStatusBar(SP<Hyprtoolkit::IBackend> backend);
-    ~CStatusBar() = default;
+    CStatusBar(SP<Hyprtoolkit::IBackend> backend, std::function<void()>&& onDetails);
+    ~CStatusBar();
 
     SP<Hyprtoolkit::IElement> element() const;
     void                      setText(std::string&& text);
+    void                      setDetailsShown(bool shown);
 
   private:
     SP<Hyprtoolkit::CRectangleElement> m_background;
     SP<Hyprtoolkit::CRowLayoutElement> m_layout;
     SP<Hyprtoolkit::CTextElement>      m_text;
+    UP<CBarButton>                     m_detailsButton;
 
     std::string                        m_shown;
 };

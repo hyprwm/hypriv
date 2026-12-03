@@ -1,12 +1,15 @@
 #include "StatusBar.hpp"
+#include "BarButton.hpp"
 
 #include "../info/Details.hpp"
 #include "../info/Readable.hpp"
 
+#include <numbers>
 #include <ranges>
 #include <vector>
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/element/Text.hpp>
@@ -16,10 +19,23 @@ using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
 
 constexpr double HEIGHT  = 32;
-constexpr double PADDING = 6;
+constexpr double PADDING = 4;
 constexpr size_t GAP     = 6;
 
-std::string      UI::statusText(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize, double zoom) {
+// an "i" in a circle
+static void drawDetails(cairo_t* cairo) {
+    cairo_set_line_width(cairo, 0.09);
+    cairo_arc(cairo, 0.5, 0.5, 0.45, 0, 2 * std::numbers::pi);
+    cairo_stroke(cairo);
+
+    cairo_arc(cairo, 0.5, 0.28, 0.07, 0, 2 * std::numbers::pi);
+    cairo_fill(cairo);
+
+    cairo_rectangle(cairo, 0.455, 0.42, 0.09, 0.34);
+    cairo_fill(cairo);
+}
+
+std::string UI::statusText(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize, double zoom) {
     std::vector<std::string> parts = {std::string{name}};
 
     if (pixelSize)
@@ -37,7 +53,7 @@ std::string      UI::statusText(std::string_view name, const std::optional<Info:
     return parts | std::views::join_with(std::string_view{" · "}) | std::ranges::to<std::string>();
 }
 
-CStatusBar::CStatusBar(SP<IBackend> backend) {
+CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) {
     const auto WEAK = WP<IBackend>{backend};
 
     m_background = CRectangleBuilder::begin()
@@ -56,12 +72,26 @@ CStatusBar::CStatusBar(SP<IBackend> backend) {
                  ->async(false)
                  ->commence();
 
+    m_detailsButton = makeUnique<CBarButton>(backend, CBarButton::withTextColor(backend, drawDetails), std::move(onDetails));
+
+    // pushes the button to the end
+    const auto SPACER = CNullBuilder::begin()->commence();
+    SPACER->setGrow(true);
+
     m_layout->addChild(m_text);
+    m_layout->addChild(SPACER);
+    m_layout->addChild(m_detailsButton->element());
     m_background->addChild(m_layout);
 }
 
+CStatusBar::~CStatusBar() = default;
+
 SP<IElement> CStatusBar::element() const {
     return m_background;
+}
+
+void CStatusBar::setDetailsShown(bool shown) {
+    m_detailsButton->setSelected(shown);
 }
 
 void CStatusBar::setText(std::string&& text) {
