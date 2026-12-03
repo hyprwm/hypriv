@@ -1,15 +1,19 @@
 #include "Viewer.hpp"
 
+#include "../helpers/Logger.hpp"
+
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/element/Image.hpp>
 #include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/ScrollArea.hpp>
+#include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
 #include <cmath>
 #include <filesystem>
+#include <format>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 #include <xkbcommon/xkbcommon.h>
@@ -20,14 +24,17 @@ using namespace Hyprutils::Math;
 constexpr double ZOOM_PER_STEP = 1.25;
 constexpr double MOVE_STEP     = 100;
 
-CViewer::CViewer(SP<IBackend> backend, const std::string& path) {
-    m_window = CWindowBuilder::begin()->appTitle(std::filesystem::path{path}.filename().string())->appClass("hypriv")->preferredSize({1280, 720})->commence();
+CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
+    const auto NAME = std::filesystem::path{m_path}.filename().string();
+
+    m_window = CWindowBuilder::begin()->appTitle(std::string{NAME})->appClass("hypriv")->preferredSize({1280, 720})->commence();
 
     if (!m_window)
         return;
 
+    const auto WEAK       = WP<IBackend>{backend};
     const auto BACKGROUND = CRectangleBuilder::begin()
-                                ->color([weak = WP<IBackend>{backend}] { return weak->getPalette()->m_colors.background; })
+                                ->color([WEAK] { return WEAK->getPalette()->m_colors.background; })
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
@@ -45,14 +52,25 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) {
     m_frame->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
 
     m_image = CImageBuilder::begin()
-                  ->path(std::string{path})
+                  ->path(std::string{m_path})
                   ->fitMode(IMAGE_FIT_MODE_STRETCH)
                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                   ->onLoaded([this](SP<CImageElement>, const SImageLoadEvent& event) { onLoaded(event); })
                   ->commence();
 
+    m_error = CTextBuilder::begin()
+                  ->text(std::format("Couldn't open {}", NAME))
+                  ->markup(false)
+                  ->color([WEAK] { return WEAK->getPalette()->m_colors.text; })
+                  ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1, 1}})
+                  ->commence();
+    m_error->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
+    m_error->setPositionFlag(IElement::HT_POSITION_FLAG_CENTER, true);
+    m_error->setVisible(false);
+
     m_window->m_rootElement->addChild(BACKGROUND);
     m_window->m_rootElement->addChild(m_area);
+    m_window->m_rootElement->addChild(m_error);
     m_area->addChild(m_frame);
     m_frame->addChild(m_image);
 
@@ -108,8 +126,14 @@ void CViewer::initInput() {
 
 void CViewer::onLoaded(const SImageLoadEvent& event) {
     // svgs are loaded again at the size they're shown at. The first one is the size
-    if (!event.success || m_loaded)
+    if (m_loaded)
         return;
+
+    if (!event.success) {
+        g_logger->log(LOG_ERR, "Couldn't open {}", m_path);
+        m_error->setVisible(true);
+        return;
+    }
 
     m_loaded = true;
 

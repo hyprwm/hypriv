@@ -20,6 +20,7 @@ namespace Hyprtoolkit {
     class CImageElement;
     class CNullElement;
     class CScrollAreaElement;
+    class CTextElement;
     class IBackend;
     class IWindow;
     struct SImageLoadEvent;
@@ -68,8 +69,12 @@ class CViewer {
     SP<Hyprtoolkit::CNullElement>       m_frame;
     SP<Hyprtoolkit::CImageElement>      m_image;
 
-    CView                               m_view;
-    CScrollSteps                        m_scrollSteps;
+    // if it can't be loaded
+    SP<Hyprtoolkit::CTextElement> m_error;
+
+    std::string                   m_path;
+    CView                         m_view;
+    CScrollSteps                  m_scrollSteps;
 
     // where the cursor was, while the image is dragged
     std::optional<Hyprutils::Math::Vector2D> m_dragFrom;
