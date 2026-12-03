@@ -14,7 +14,10 @@ class CView {
     void setWindowSize(const Hyprutils::Math::Vector2D& size);
 
     // as big as fits into the window, but not bigger than 100%. Follows the window from now on
-    void   fit();
+    void fit();
+
+    // keeps what's at pos where it is. Not smaller than fitting
+    void   zoomTo(double zoom, const Hyprutils::Math::Vector2D& pos);
 
     double zoom() const;
 
@@ -22,7 +25,10 @@ class CView {
     Hyprutils::Math::CBox box() const;
 
   private:
-    double                    fitZoom() const;
+    double fitZoom() const;
+
+    // the image can't leave the window, and it's in the middle of it if it fits
+    void                      clamp();
 
     Hyprutils::Math::Vector2D m_imageSize;
     Hyprutils::Math::Vector2D m_windowSize;

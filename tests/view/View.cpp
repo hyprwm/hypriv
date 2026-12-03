@@ -38,3 +38,53 @@ TEST_F(CViewTest, fittingFollowsTheWindow) {
 
     expectBox({0, 125, 500, 250});
 }
+
+TEST_F(CViewTest, zoomKeepsWhatsUnderTheCursor) {
+    m_view.setImageSize({2000, 1000});
+    m_view.zoomTo(1, {250, 500});
+
+    EXPECT_EQ(m_view.zoom(), 1);
+    expectBox({-250, 0, 2000, 1000});
+}
+
+TEST_F(CViewTest, zoomIsLimited) {
+    m_view.setImageSize({2000, 1000});
+
+    m_view.zoomTo(100, {500, 500});
+    EXPECT_EQ(m_view.zoom(), 32);
+
+    m_view.zoomTo(0.01, {500, 500});
+    EXPECT_EQ(m_view.zoom(), 0.5);
+    expectBox({0, 250, 1000, 500});
+}
+
+TEST_F(CViewTest, zoomingCantMoveTheImageAway) {
+    m_view.setImageSize({2000, 1000});
+
+    // above the image, but it fits vertically
+    m_view.zoomTo(1, {500, 100});
+    expectBox({-500, 0, 2000, 1000});
+
+    m_view.fit();
+
+    // left of the window
+    m_view.zoomTo(1, {-500, 500});
+    expectBox({0, 0, 2000, 1000});
+}
+
+TEST_F(CViewTest, zoomOutlivesSmallerWindows) {
+    m_view.setImageSize({2000, 1000});
+    m_view.zoomTo(1, {500, 500});
+    m_view.setWindowSize({500, 500});
+
+    EXPECT_EQ(m_view.zoom(), 1);
+    expectBox({-750, -250, 2000, 1000});
+}
+
+TEST_F(CViewTest, fitsAgainOnceTheWindowIsBigEnough) {
+    m_view.setImageSize({2000, 1000});
+    m_view.zoomTo(1, {500, 500});
+    m_view.setWindowSize({3000, 3000});
+
+    expectBox({500, 1000, 2000, 1000});
+}
