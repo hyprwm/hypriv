@@ -29,7 +29,8 @@ constexpr double ZOOM_PER_STEP = 1.25;
 constexpr double MOVE_STEP     = 100;
 
 CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path) {
-    m_window = CWindowBuilder::begin()->appTitle(m_folder.current().filename().string())->appClass("hypriv")->preferredSize({1280, 720})->commence();
+    // the title comes with show()
+    m_window = CWindowBuilder::begin()->appClass("hypriv")->preferredSize({1280, 720})->commence();
 
     if (!m_window)
         return;
@@ -173,6 +174,7 @@ void CViewer::show() {
     setDragging(std::nullopt);
     m_frame->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {0, 0}})->commence();
 
+    m_window->setTitle(NAME);
     m_error->rebuild()->text(std::format("Couldn't open {}", NAME))->commence();
     m_error->setVisible(false);
 
