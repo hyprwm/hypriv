@@ -8,7 +8,6 @@
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
 
-constexpr double   SIZE   = 24;
 constexpr double   MARGIN = 5;
 
 CBarButton::DrawFn CBarButton::withTextColor(SP<IBackend> backend, DrawFn&& draw) {
@@ -19,7 +18,7 @@ CBarButton::DrawFn CBarButton::withTextColor(SP<IBackend> backend, DrawFn&& draw
     };
 }
 
-CBarButton::CBarButton(SP<IBackend> backend, DrawFn&& draw, std::function<void()>&& onClick) {
+CBarButton::CBarButton(SP<IBackend> backend, double size, DrawFn&& draw, std::function<void()>&& onClick) {
     const auto WEAK = WP<IBackend>{backend};
 
     m_background = CRectangleBuilder::begin()
@@ -33,12 +32,12 @@ CBarButton::CBarButton(SP<IBackend> backend, DrawFn&& draw, std::function<void()
                        })
                        ->borderThickness(1)
                        ->rounding(backend->getPalette()->m_vars.smallRounding)
-                       ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {SIZE, SIZE}})
+                       ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {size, size}})
                        ->commence();
 
     auto canvas = CCanvasBuilder::begin()
-                      ->draw([draw = std::move(draw)](cairo_t* cairo, const CBox& region) {
-                          constexpr double CONTENT = SIZE - (MARGIN * 2);
+                      ->draw([size, draw = std::move(draw)](cairo_t* cairo, const CBox& region) {
+                          const double CONTENT = size - (MARGIN * 2);
                           cairo_scale(cairo, CONTENT, CONTENT);
                           draw(cairo);
                       })

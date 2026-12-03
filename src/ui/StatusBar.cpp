@@ -76,7 +76,7 @@ CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) 
                  ->async(false)
                  ->commence();
 
-    m_detailsButton = makeUnique<CBarButton>(backend, CBarButton::withTextColor(backend, drawDetails), std::move(onDetails));
+    m_detailsButton = makeUnique<CBarButton>(backend, HEIGHT - (PADDING * 2), CBarButton::withTextColor(backend, drawDetails), std::move(onDetails));
 
     // pushes the button to the end
     const auto SPACER = CNullBuilder::begin()->commence();

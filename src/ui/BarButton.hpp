@@ -22,7 +22,8 @@ class CBarButton {
     // for drawing with the color of text
     static DrawFn withTextColor(SP<Hyprtoolkit::IBackend> backend, DrawFn&& draw);
 
-    CBarButton(SP<Hyprtoolkit::IBackend> backend, DrawFn&& draw, std::function<void()>&& onClick);
+    // size is of a side
+    CBarButton(SP<Hyprtoolkit::IBackend> backend, double size, DrawFn&& draw, std::function<void()>&& onClick);
     ~CBarButton() = default;
 
     CBarButton(const CBarButton&) = delete;
