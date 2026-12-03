@@ -6,7 +6,9 @@
   gtest,
   hyprtoolkit,
   hyprutils,
+  libdrm,
   libxkbcommon,
+  pixman,
   version ? "git",
 }:
 stdenv.mkDerivation {
@@ -24,7 +26,9 @@ stdenv.mkDerivation {
     gtest
     hyprtoolkit
     hyprutils
+    libdrm
     libxkbcommon
+    pixman
   ];
 
   strictDeps = true;

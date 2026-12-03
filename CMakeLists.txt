@@ -20,6 +20,8 @@ pkg_check_modules(
   IMPORTED_TARGET
   hyprtoolkit>=0.7.0
   hyprutils>=0.14.4
+  libdrm
+  pixman-1
   xkbcommon)
 
 set(CMAKE_CXX_STANDARD 23)

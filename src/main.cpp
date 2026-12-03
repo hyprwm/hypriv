@@ -1,9 +1,11 @@
+#include "app/App.hpp"
 #include "helpers/Logger.hpp"
 
 #include <hyprutils/cli/ArgumentParser.hpp>
 
 #include <format>
 #include <print>
+#include <string>
 
 using namespace Hyprutils::CLI;
 
@@ -40,5 +42,5 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
-    return 0;
+    return CApp{std::string{parser.getPositionalArgs().front()}}.run();
 }
