@@ -4,6 +4,7 @@
 #include "../info/Details.hpp"
 #include "../info/Readable.hpp"
 
+#include <format>
 #include <numbers>
 #include <ranges>
 #include <vector>
@@ -35,8 +36,11 @@ static void drawDetails(cairo_t* cairo) {
     cairo_fill(cairo);
 }
 
-std::string UI::statusText(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize, double zoom) {
+std::string UI::statusText(std::string_view name, size_t index, size_t count, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize, double zoom) {
     std::vector<std::string> parts = {std::string{name}};
+
+    if (count > 1)
+        parts.emplace_back(std::format("{}/{}", index + 1, count));
 
     if (pixelSize)
         parts.emplace_back(Info::readableDimensions(*pixelSize));

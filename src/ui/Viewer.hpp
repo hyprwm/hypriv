@@ -2,6 +2,7 @@
 
 #include "ScrollSteps.hpp"
 
+#include "../folder/Folder.hpp"
 #include "../helpers/Memory.hpp"
 #include "../info/Details.hpp"
 #include "../view/View.hpp"
@@ -49,6 +50,12 @@ class CViewer {
 
   private:
     void initInput();
+
+    // the current image of the folder, from the start
+    void show();
+    void showNext();
+    void showPrevious();
+
     void onLoaded(const Hyprtoolkit::SImageLoadEvent& event);
     void onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
     void onMouseMove(const Hyprutils::Math::Vector2D& pos);
@@ -81,7 +88,7 @@ class CViewer {
     UP<CStatusBar>                m_statusBar;
     UP<CDetailsPanel>             m_detailsPanel;
 
-    std::string                   m_path;
+    CFolder                       m_folder;
     std::optional<Info::SDetails> m_details;
     CView                         m_view;
     CScrollSteps                  m_scrollSteps;

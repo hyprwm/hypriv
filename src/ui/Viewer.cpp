@@ -16,7 +16,6 @@
 #include <hyprtoolkit/window/Window.hpp>
 
 #include <cmath>
-#include <filesystem>
 #include <format>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -28,15 +27,8 @@ using namespace Hyprutils::Math;
 constexpr double ZOOM_PER_STEP = 1.25;
 constexpr double MOVE_STEP     = 100;
 
-CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
-    const auto NAME = std::filesystem::path{m_path}.filename().string();
-
-    if (auto details = Info::readDetails(m_path))
-        m_details = std::move(*details);
-    else
-        g_logger->log(LOG_WARN, "Couldn't read the details of {}: {}", m_path, details.error());
-
-    m_window = CWindowBuilder::begin()->appTitle(std::string{NAME})->appClass("hypriv")->preferredSize({1280, 720})->commence();
+CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path) {
+    m_window = CWindowBuilder::begin()->appTitle(m_folder.current().filename().string())->appClass("hypriv")->preferredSize({1280, 720})->commence();
 
     if (!m_window)
         return;
@@ -63,15 +55,14 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
     m_frame = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {0, 0}})->commence();
     m_frame->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
 
+    // the path comes with show()
     m_image = CImageBuilder::begin()
-                  ->path(std::string{m_path})
                   ->fitMode(IMAGE_FIT_MODE_STRETCH)
                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                   ->onLoaded([this](SP<CImageElement>, const SImageLoadEvent& event) { onLoaded(event); })
                   ->commence();
 
     m_error = CTextBuilder::begin()
-                  ->text(std::format("Couldn't open {}", NAME))
                   ->markup(false)
                   ->color([WEAK] { return WEAK->getPalette()->m_colors.text; })
                   ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1, 1}})
@@ -99,8 +90,7 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
     m_frame->addChild(m_image);
 
     initInput();
-    updateStatus();
-    updateDetails();
+    show();
     setDetailsShown(false);
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
@@ -157,13 +147,49 @@ void CViewer::initInput() {
     setDragging(std::nullopt);
 }
 
+void CViewer::show() {
+    const auto& PATH = m_folder.current();
+    const auto  NAME = PATH.filename().string();
+
+    m_details.reset();
+    if (auto details = Info::readDetails(PATH))
+        m_details = std::move(*details);
+    else
+        g_logger->log(LOG_WARN, "Couldn't read the details of {}: {}", PATH.string(), details.error());
+
+    // like at the start, until it's loaded
+    m_pixelSize.reset();
+    m_scrollSteps = {};
+    m_view.fit();
+    setDragging(std::nullopt);
+    m_frame->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {0, 0}})->commence();
+
+    m_error->rebuild()->text(std::format("Couldn't open {}", NAME))->commence();
+    m_error->setVisible(false);
+
+    m_image->rebuild()->path(PATH.string())->commence();
+
+    updateStatus();
+    updateDetails();
+}
+
+void CViewer::showNext() {
+    m_folder.next();
+    show();
+}
+
+void CViewer::showPrevious() {
+    m_folder.previous();
+    show();
+}
+
 void CViewer::onLoaded(const SImageLoadEvent& event) {
     // svgs are loaded again at the size they're shown at. The first one is the size
     if (m_pixelSize)
         return;
 
     if (!event.success) {
-        g_logger->log(LOG_ERR, "Couldn't open {}", m_path);
+        g_logger->log(LOG_ERR, "Couldn't open {}", m_folder.current().string());
         m_error->setVisible(true);
         return;
     }
@@ -194,10 +220,23 @@ void CViewer::onKey(const Input::SKeyboardKeyEvent& event) {
             m_view.zoomTo(1, center());
             update();
             break;
-        case XKB_KEY_Left: moveBy({MOVE_STEP, 0.0}); break;
-        case XKB_KEY_Right: moveBy({-MOVE_STEP, 0.0}); break;
+        // there's nowhere to move to while it fits
+        case XKB_KEY_Left:
+            if (m_view.fitting())
+                showPrevious();
+            else
+                moveBy({MOVE_STEP, 0.0});
+            break;
+        case XKB_KEY_Right:
+            if (m_view.fitting())
+                showNext();
+            else
+                moveBy({-MOVE_STEP, 0.0});
+            break;
         case XKB_KEY_Up: moveBy({0.0, MOVE_STEP}); break;
         case XKB_KEY_Down: moveBy({0.0, -MOVE_STEP}); break;
+        case XKB_KEY_Page_Up: showPrevious(); break;
+        case XKB_KEY_Page_Down: showNext(); break;
         case XKB_KEY_i: setDetailsShown(!m_detailsPanel->element()->visible()); break;
         case XKB_KEY_Escape:
             // not right away, the details might be in the way
@@ -263,11 +302,11 @@ void CViewer::update() {
 }
 
 void CViewer::updateStatus() {
-    m_statusBar->setText(UI::statusText(std::filesystem::path{m_path}.filename().string(), m_details, m_pixelSize, m_view.zoom()));
+    m_statusBar->setText(UI::statusText(m_folder.current().filename().string(), m_folder.index(), m_folder.count(), m_details, m_pixelSize, m_view.zoom()));
 }
 
 void CViewer::updateDetails() {
-    m_detailsPanel->setSections(UI::detailSections(std::filesystem::path{m_path}.filename().string(), m_details, m_pixelSize));
+    m_detailsPanel->setSections(UI::detailSections(m_folder.current().filename().string(), m_details, m_pixelSize));
 }
 
 void CViewer::setDetailsShown(bool shown) {

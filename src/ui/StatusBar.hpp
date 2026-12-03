@@ -2,6 +2,7 @@
 
 #include "../helpers/Memory.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -22,8 +23,9 @@ namespace Info {
 }
 
 namespace UI {
-    // e.g. "a.jpg · 4000 × 3000 · JPEG · 3.4 MB · 45%". The size and the zoom are only there once it's loaded
-    std::string statusText(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Hyprutils::Math::Vector2D>& pixelSize, double zoom);
+    // e.g. "a.jpg · 3/42 · 4000 × 3000 · JPEG · 3.4 MB · 45%". The position is only there if there's more than one, the size and the zoom once it's loaded
+    std::string statusText(std::string_view name, size_t index, size_t count, const std::optional<Info::SDetails>& details,
+                           const std::optional<Hyprutils::Math::Vector2D>& pixelSize, double zoom);
 }
 
 class CBarButton;
