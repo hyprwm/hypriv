@@ -12,6 +12,7 @@ hypriv image.png
 - `+` / `-` zoom, `0` fits the image, `1` shows it at 100%
 - Double click switches between fitting and 100%
 - The arrow keys move around
+- `i` or the button in the status bar shows everything about the image, EXIF, IPTC and XMP included
 - `q` / `Esc` quits
 
 See `--help` for more.
@@ -26,4 +27,6 @@ cmake --build build -j$(nproc)
 Dependencies:
 - hyprtoolkit
 - hyprutils
+- cairo
+- exiv2
 - xkbcommon
