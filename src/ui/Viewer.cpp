@@ -41,6 +41,24 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
+    m_error = CTextBuilder::begin()
+                  ->markup(false)
+                  ->color([WEAK] { return WEAK->getPalette()->m_colors.text; })
+                  ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1, 1}})
+                  ->commence();
+    m_error->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
+    m_error->setPositionFlag(IElement::HT_POSITION_FLAG_CENTER, true);
+    m_error->setVisible(false);
+
+    m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
+
+    m_window->m_rootElement->addChild(BACKGROUND);
+
+    if (path.empty()) {
+        showNothing();
+        return;
+    }
+
     // only clips: a zoomed in image is bigger than the window, and it'd be squished into it otherwise
     m_area = CScrollAreaBuilder::begin()
                  ->scrollX(true)
@@ -60,15 +78,6 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                   ->onLoaded([this](SP<CImageElement>, const SImageLoadEvent& event) { onLoaded(event); })
                   ->commence();
-
-    m_error = CTextBuilder::begin()
-                  ->markup(false)
-                  ->color([WEAK] { return WEAK->getPalette()->m_colors.text; })
-                  ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1, 1}})
-                  ->commence();
-    m_error->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
-    m_error->setPositionFlag(IElement::HT_POSITION_FLAG_CENTER, true);
-    m_error->setVisible(false);
 
     m_statusBar    = makeUnique<CStatusBar>(backend, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
     m_detailsPanel = makeUnique<CDetailsPanel>(backend);
@@ -93,7 +102,6 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
     LAYOUT->addChild(CONTENT);
     LAYOUT->addChild(m_statusBar->element());
 
-    m_window->m_rootElement->addChild(BACKGROUND);
     m_window->m_rootElement->addChild(LAYOUT);
     m_window->m_rootElement->addChild(m_error);
     m_area->addChild(m_frame);
@@ -102,8 +110,6 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
     initInput();
     show();
     setDetailsShown(false);
-
-    m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
 
     // the image is shown in what's left by the rest
     m_area->setRepositioned([this] {
@@ -182,6 +188,19 @@ void CViewer::show() {
 
     updateStatus();
     updateDetails();
+}
+
+void CViewer::showNothing() {
+    m_window->setTitle("hypriv");
+    m_error->rebuild()->text("No image selected")->commence();
+    m_error->setVisible(true);
+    m_window->m_rootElement->addChild(m_error);
+
+    m_listeners.key = m_window->m_events.keyboardKey.listen([this](const Input::SKeyboardKeyEvent& event) {
+        const auto KEY = xkb_keysym_to_lower(event.xkbKeysym);
+        if (event.down && (KEY == XKB_KEY_Escape || KEY == XKB_KEY_q))
+            m_events.closed.emit();
+    });
 }
 
 void CViewer::showNext() {

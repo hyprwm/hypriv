@@ -54,6 +54,8 @@ class CViewer {
 
     // the current image of the folder, from the start
     void show();
+    // without an image, a message and a way out is all there is
+    void showNothing();
     void showNext();
     void showPrevious();
 
@@ -84,7 +86,7 @@ class CViewer {
     SP<Hyprtoolkit::CNullElement>       m_frame;
     SP<Hyprtoolkit::CImageElement>      m_image;
 
-    // if it can't be loaded
+    // if it can't be loaded, or there's none
     SP<Hyprtoolkit::CTextElement> m_error;
     UP<CStatusBar>                m_statusBar;
     UP<CDetailsPanel>             m_detailsPanel;

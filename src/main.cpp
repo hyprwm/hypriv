@@ -37,10 +37,12 @@ int main(int argc, const char** argv) {
     if (parser.getBool("verbose").value_or(false))
         g_logger->setLogLevel(LOG_TRACE);
 
-    if (parser.getPositionalArgs().size() != 1) {
-        g_logger->log(LOG_ERR, "Expected one image, got {}", parser.getPositionalArgs().size());
+    const auto PATHS = parser.getPositionalArgs();
+    if (PATHS.size() > 1) {
+        g_logger->log(LOG_ERR, "Expected at most one image, got {}", PATHS.size());
         return 1;
     }
 
-    return CApp{std::string{parser.getPositionalArgs().front()}}.run();
+    // launchers start it without one
+    return CApp{PATHS.empty() ? std::string{} : std::string{PATHS.front()}}.run();
 }
