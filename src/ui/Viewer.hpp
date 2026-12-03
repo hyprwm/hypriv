@@ -1,10 +1,13 @@
 #pragma once
 
+#include "ScrollSteps.hpp"
+
 #include "../helpers/Memory.hpp"
 #include "../view/View.hpp"
 
 #include <string>
 
+#include <hyprutils/math/Vector2D.hpp>
 #include <hyprutils/signal/Listener.hpp>
 #include <hyprutils/signal/Signal.hpp>
 
@@ -35,7 +38,11 @@ class CViewer {
     } m_events;
 
   private:
+    void initInput();
     void onLoaded(const Hyprtoolkit::SImageLoadEvent& event);
+
+    // up is in
+    void zoomBy(int steps, const Hyprutils::Math::Vector2D& pos);
 
     // shows the image where the view says
     void                                update();
@@ -46,6 +53,7 @@ class CViewer {
     SP<Hyprtoolkit::CImageElement>      m_image;
 
     CView                               m_view;
+    CScrollSteps                        m_scrollSteps;
     bool                                m_loaded = false;
 
     struct {

@@ -8,10 +8,13 @@
 #include <hyprtoolkit/palette/Palette.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
+#include <cmath>
 #include <filesystem>
 
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
+
+constexpr double ZOOM_PER_STEP = 1.25;
 
 CViewer::CViewer(SP<IBackend> backend, const std::string& path) {
     m_window = CWindowBuilder::begin()->appTitle(std::filesystem::path{path}.filename().string())->appClass("hypriv")->preferredSize({1280, 720})->commence();
@@ -49,6 +52,8 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) {
     m_area->addChild(m_frame);
     m_frame->addChild(m_image);
 
+    initInput();
+
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
     m_listeners.resized      = m_window->m_events.resized.listen([this](const Vector2D& size) {
         m_view.setWindowSize(size);
@@ -69,6 +74,12 @@ bool CViewer::open() {
     return true;
 }
 
+void CViewer::initInput() {
+    m_area->setReceivesMouse(true);
+
+    m_area->setMouseAxis2([this](const Input::SAxisEvent& event) { zoomBy(m_scrollSteps.add(event), m_window->cursorPos()); });
+}
+
 void CViewer::onLoaded(const SImageLoadEvent& event) {
     // svgs are loaded again at the size they're shown at. The first one is the size
     if (!event.success || m_loaded)
@@ -78,6 +89,14 @@ void CViewer::onLoaded(const SImageLoadEvent& event) {
 
     // at 100%, a pixel of the image is one on the screen
     m_view.setImageSize(event.pixelSize / m_window->scale());
+    update();
+}
+
+void CViewer::zoomBy(int steps, const Vector2D& pos) {
+    if (steps == 0)
+        return;
+
+    m_view.zoomTo(m_view.zoom() * std::pow(ZOOM_PER_STEP, steps), pos);
     update();
 }
 
