@@ -92,6 +92,9 @@ void CViewer::initInput() {
         if (event.button != Input::MOUSE_BUTTON_LEFT)
             return;
 
+        if (event.down && event.clickCount == 2)
+            toggleZoom(event.local);
+
         setDragging(event.down ? std::optional{event.local} : std::nullopt);
     });
 
@@ -161,6 +164,15 @@ void CViewer::zoomBy(int steps, const Vector2D& pos) {
         return;
 
     m_view.zoomTo(m_view.zoom() * std::pow(ZOOM_PER_STEP, steps), pos);
+    update();
+}
+
+void CViewer::toggleZoom(const Vector2D& pos) {
+    if (m_view.fitting())
+        m_view.zoomTo(1, pos);
+    else
+        m_view.fit();
+
     update();
 }
 

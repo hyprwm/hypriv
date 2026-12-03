@@ -23,6 +23,7 @@ class CView {
     void   move(const Hyprutils::Math::Vector2D& delta);
 
     double zoom() const;
+    bool   fitting() const;
 
     // where the image is in the window
     Hyprutils::Math::CBox box() const;

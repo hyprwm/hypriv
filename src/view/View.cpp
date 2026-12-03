@@ -62,6 +62,10 @@ double CView::zoom() const {
     return m_zoom;
 }
 
+bool CView::fitting() const {
+    return m_fitting;
+}
+
 CBox CView::box() const {
     return {m_windowSize / 2 - m_center * m_zoom, m_imageSize * m_zoom};
 }

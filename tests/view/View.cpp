@@ -115,3 +115,14 @@ TEST_F(CViewTest, fittingImagesDontMove) {
 
     expectBox({0, 250, 1000, 500});
 }
+
+TEST_F(CViewTest, fitsUntilZoomed) {
+    m_view.setImageSize({2000, 1000});
+    EXPECT_TRUE(m_view.fitting());
+
+    m_view.zoomTo(1, {500, 500});
+    EXPECT_FALSE(m_view.fitting());
+
+    m_view.zoomTo(0.01, {500, 500});
+    EXPECT_TRUE(m_view.fitting());
+}

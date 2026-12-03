@@ -52,6 +52,9 @@ class CViewer {
     // up is in
     void zoomBy(int steps, const Hyprutils::Math::Vector2D& pos);
 
+    // between fitting and 100%
+    void toggleZoom(const Hyprutils::Math::Vector2D& pos);
+
     void moveBy(const Hyprutils::Math::Vector2D& delta);
 
     // of the window
