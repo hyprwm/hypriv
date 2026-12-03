@@ -3,7 +3,6 @@
 #include "../info/Details.hpp"
 #include "../info/Readable.hpp"
 
-#include <format>
 #include <ranges>
 #include <vector>
 
@@ -24,7 +23,7 @@ std::string      UI::statusText(std::string_view name, const std::optional<Info:
     std::vector<std::string> parts = {std::string{name}};
 
     if (pixelSize)
-        parts.emplace_back(std::format("{:.0f} × {:.0f}", pixelSize->x, pixelSize->y));
+        parts.emplace_back(Info::readableDimensions(*pixelSize));
 
     if (details && !details->mimeType.empty())
         parts.emplace_back(Info::readableFormat(details->mimeType));

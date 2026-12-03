@@ -5,9 +5,14 @@
 #include <string>
 #include <string_view>
 
+#include <hyprutils/math/Vector2D.hpp>
+
 namespace Info {
     // e.g. "3.4 MB"
     std::string readableSize(uintmax_t bytes);
+
+    // e.g. "4000 × 3000"
+    std::string readableDimensions(const Hyprutils::Math::Vector2D& size);
 
     // e.g. "45%"
     std::string readableZoom(double zoom);

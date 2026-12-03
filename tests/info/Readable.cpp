@@ -16,6 +16,10 @@ TEST(Readable, size) {
     EXPECT_EQ(readableSize(2'000'000'000'000'000), "2000.0 TB");
 }
 
+TEST(Readable, dimensions) {
+    EXPECT_EQ(readableDimensions({4000, 3000}), "4000 × 3000");
+}
+
 TEST(Readable, zoom) {
     EXPECT_EQ(readableZoom(0.45), "45%");
     EXPECT_EQ(readableZoom(1), "100%");

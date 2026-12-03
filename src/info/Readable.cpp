@@ -36,6 +36,10 @@ std::string          Info::readableSize(uintmax_t bytes) {
     return std::format("{:.1f} {}", value, SIZE_UNITS[unit]);
 }
 
+std::string Info::readableDimensions(const Hyprutils::Math::Vector2D& size) {
+    return std::format("{:.0f} × {:.0f}", size.x, size.y);
+}
+
 std::string Info::readableZoom(double zoom) {
     return std::format("{:.0f}%", zoom * 100);
 }
