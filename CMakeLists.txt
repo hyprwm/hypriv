@@ -18,6 +18,7 @@ pkg_check_modules(
   deps
   REQUIRED
   IMPORTED_TARGET
+  cairo
   exiv2
   hyprtoolkit>=0.7.0
   hyprutils>=0.14.4

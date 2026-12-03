@@ -3,6 +3,7 @@
   stdenv,
   cmake,
   pkg-config,
+  cairo,
   exiv2,
   gtest,
   hyprtoolkit,
@@ -24,6 +25,7 @@ stdenv.mkDerivation {
   ];
 
   buildInputs = [
+    cairo
     exiv2
     gtest
     hyprtoolkit
