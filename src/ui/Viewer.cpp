@@ -1,8 +1,10 @@
 #include "Viewer.hpp"
+#include "StatusBar.hpp"
 
 #include "../helpers/Logger.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Image.hpp>
 #include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
@@ -27,6 +29,11 @@ constexpr double MOVE_STEP     = 100;
 CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
     const auto NAME = std::filesystem::path{m_path}.filename().string();
 
+    if (auto details = Info::readDetails(m_path))
+        m_details = std::move(*details);
+    else
+        g_logger->log(LOG_WARN, "Couldn't read the details of {}: {}", m_path, details.error());
+
     m_window = CWindowBuilder::begin()->appTitle(std::string{NAME})->appClass("hypriv")->preferredSize({1280, 720})->commence();
 
     if (!m_window)
@@ -44,8 +51,11 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
                  ->scrollY(true)
                  ->blockUserScroll(true)
                  ->showScrollbar(false)
-                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
+                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})
                  ->commence();
+
+    // whatever the status bar doesn't take
+    m_area->setGrow(true);
 
     // where the image is. Not the image itself, resizing that would reload it. Empty until it's loaded
     m_frame = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {0, 0}})->commence();
@@ -68,17 +78,30 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_path(path) {
     m_error->setPositionFlag(IElement::HT_POSITION_FLAG_CENTER, true);
     m_error->setVisible(false);
 
+    m_statusBar = makeUnique<CStatusBar>(backend);
+
+    const auto LAYOUT = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
+    LAYOUT->addChild(m_area);
+    LAYOUT->addChild(m_statusBar->element());
+
     m_window->m_rootElement->addChild(BACKGROUND);
-    m_window->m_rootElement->addChild(m_area);
+    m_window->m_rootElement->addChild(LAYOUT);
     m_window->m_rootElement->addChild(m_error);
     m_area->addChild(m_frame);
     m_frame->addChild(m_image);
 
     initInput();
+    updateStatus();
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
-    m_listeners.resized      = m_window->m_events.resized.listen([this](const Vector2D& size) {
-        m_view.setWindowSize(size);
+
+    // the image is shown in what's left by the rest
+    m_area->setRepositioned([this] {
+        if (m_area->size() == m_areaSize)
+            return;
+
+        m_areaSize = m_area->size();
+        m_view.setWindowSize(m_areaSize);
         update();
     });
 }
@@ -126,7 +149,7 @@ void CViewer::initInput() {
 
 void CViewer::onLoaded(const SImageLoadEvent& event) {
     // svgs are loaded again at the size they're shown at. The first one is the size
-    if (m_loaded)
+    if (m_pixelSize)
         return;
 
     if (!event.success) {
@@ -135,7 +158,7 @@ void CViewer::onLoaded(const SImageLoadEvent& event) {
         return;
     }
 
-    m_loaded = true;
+    m_pixelSize = event.pixelSize;
 
     // at 100%, a pixel of the image is one on the screen
     m_view.setImageSize(event.pixelSize / m_window->scale());
@@ -206,15 +229,21 @@ void CViewer::moveBy(const Vector2D& delta) {
 }
 
 Vector2D CViewer::center() const {
-    return m_window->pixelSize() / m_window->scale() / 2;
+    return m_areaSize / 2;
 }
 
 void CViewer::update() {
-    if (!m_loaded)
+    if (!m_pixelSize)
         return;
 
     const auto BOX = m_view.box();
 
     m_frame->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, BOX.size()})->commence();
     m_frame->setAbsolutePosition(BOX.pos());
+
+    updateStatus();
+}
+
+void CViewer::updateStatus() {
+    m_statusBar->setText(UI::statusText(std::filesystem::path{m_path}.filename().string(), m_details, m_pixelSize, m_view.zoom()));
 }

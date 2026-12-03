@@ -3,6 +3,7 @@
 #include "ScrollSteps.hpp"
 
 #include "../helpers/Memory.hpp"
+#include "../info/Details.hpp"
 #include "../view/View.hpp"
 
 #include <optional>
@@ -25,6 +26,8 @@ namespace Hyprtoolkit {
     class IWindow;
     struct SImageLoadEvent;
 }
+
+class CStatusBar;
 
 // a window with an image in it
 class CViewer {
@@ -63,6 +66,7 @@ class CViewer {
 
     // shows the image where the view says
     void                                update();
+    void                                updateStatus();
 
     SP<Hyprtoolkit::IWindow>            m_window;
     SP<Hyprtoolkit::CScrollAreaElement> m_area;
@@ -71,18 +75,24 @@ class CViewer {
 
     // if it can't be loaded
     SP<Hyprtoolkit::CTextElement> m_error;
+    UP<CStatusBar>                m_statusBar;
 
     std::string                   m_path;
+    std::optional<Info::SDetails> m_details;
     CView                         m_view;
     CScrollSteps                  m_scrollSteps;
 
     // where the cursor was, while the image is dragged
     std::optional<Hyprutils::Math::Vector2D> m_dragFrom;
-    bool                                     m_loaded = false;
+
+    // of the image, once it's loaded
+    std::optional<Hyprutils::Math::Vector2D> m_pixelSize;
+
+    // where the image is shown
+    Hyprutils::Math::Vector2D m_areaSize;
 
     struct {
         Hyprutils::Signal::CHyprSignalListener closeRequest;
         Hyprutils::Signal::CHyprSignalListener key;
-        Hyprutils::Signal::CHyprSignalListener resized;
     } m_listeners;
 };
