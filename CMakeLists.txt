@@ -67,4 +67,8 @@ if(BUILD_TESTING)
   gtest_discover_tests(hypriv_tests)
 endif()
 
+install(
+  FILES contrib/hypriv.desktop
+  DESTINATION "share/applications")
+
 install(TARGETS hypriv)

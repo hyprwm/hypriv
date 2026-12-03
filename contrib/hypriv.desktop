@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Image Viewer
+Comment=View images
+Exec=hypriv %f
+Icon=image-viewer
+Terminal=false
+Type=Application
+NoDisplay=true
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/webp;image/avif;image/jxl;image/bmp;image/gif;
+Keywords=hypriv;Image;Picture;Photo;Viewer;
