@@ -1,2 +1,29 @@
-# hypriv
-An image viewer written in hyprtoolkit
+## hypriv
+
+A simple image viewer for Wayland compositors written in hyprtoolkit
+
+## Usage
+
+```sh
+hypriv image.png
+```
+
+- Scroll to zoom, drag to move around
+- `+` / `-` zoom, `0` fits the image, `1` shows it at 100%
+- Double click switches between fitting and 100%
+- The arrow keys move around
+- `q` / `Esc` quits
+
+See `--help` for more.
+
+## Build
+
+```sh
+cmake -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE:STRING=Release -S . -B build
+cmake --build build -j$(nproc)
+```
+
+Dependencies:
+- hyprtoolkit
+- hyprutils
+- xkbcommon
