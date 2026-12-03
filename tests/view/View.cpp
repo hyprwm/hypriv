@@ -88,3 +88,30 @@ TEST_F(CViewTest, fitsAgainOnceTheWindowIsBigEnough) {
 
     expectBox({500, 1000, 2000, 1000});
 }
+
+TEST_F(CViewTest, moveFollowsTheCursor) {
+    m_view.setImageSize({2000, 1000});
+    m_view.zoomTo(1, {500, 500});
+    m_view.move({100, 100});
+
+    // it fits vertically
+    expectBox({-400, 0, 2000, 1000});
+}
+
+TEST_F(CViewTest, moveStopsAtTheEdges) {
+    m_view.setImageSize({2000, 1000});
+    m_view.zoomTo(1, {500, 500});
+
+    m_view.move({10000, 0});
+    expectBox({0, 0, 2000, 1000});
+
+    m_view.move({-10000, 0});
+    expectBox({-1000, 0, 2000, 1000});
+}
+
+TEST_F(CViewTest, fittingImagesDontMove) {
+    m_view.setImageSize({2000, 1000});
+    m_view.move({100, 100});
+
+    expectBox({0, 250, 1000, 500});
+}

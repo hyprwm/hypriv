@@ -53,6 +53,11 @@ void CView::zoomTo(double zoom, const Vector2D& pos) {
     clamp();
 }
 
+void CView::move(const Vector2D& delta) {
+    m_center -= delta / m_zoom;
+    clamp();
+}
+
 double CView::zoom() const {
     return m_zoom;
 }

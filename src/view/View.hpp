@@ -17,7 +17,10 @@ class CView {
     void fit();
 
     // keeps what's at pos where it is. Not smaller than fitting
-    void   zoomTo(double zoom, const Hyprutils::Math::Vector2D& pos);
+    void zoomTo(double zoom, const Hyprutils::Math::Vector2D& pos);
+
+    // as far as it can, by delta in the window
+    void   move(const Hyprutils::Math::Vector2D& delta);
 
     double zoom() const;
 
