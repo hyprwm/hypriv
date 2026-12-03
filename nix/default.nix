@@ -3,6 +3,7 @@
   stdenv,
   cmake,
   pkg-config,
+  exiv2,
   gtest,
   hyprtoolkit,
   hyprutils,
@@ -23,6 +24,7 @@ stdenv.mkDerivation {
   ];
 
   buildInputs = [
+    exiv2
     gtest
     hyprtoolkit
     hyprutils

@@ -18,6 +18,7 @@ pkg_check_modules(
   deps
   REQUIRED
   IMPORTED_TARGET
+  exiv2
   hyprtoolkit>=0.7.0
   hyprutils>=0.14.4
   libdrm
