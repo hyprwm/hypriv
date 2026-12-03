@@ -11,10 +11,14 @@
 #include <cmath>
 #include <filesystem>
 
+#include <xkbcommon/xkbcommon-keysyms.h>
+#include <xkbcommon/xkbcommon.h>
+
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
 
 constexpr double ZOOM_PER_STEP = 1.25;
+constexpr double MOVE_STEP     = 100;
 
 CViewer::CViewer(SP<IBackend> backend, const std::string& path) {
     m_window = CWindowBuilder::begin()->appTitle(std::filesystem::path{path}.filename().string())->appClass("hypriv")->preferredSize({1280, 720})->commence();
@@ -75,6 +79,11 @@ bool CViewer::open() {
 }
 
 void CViewer::initInput() {
+    m_listeners.key = m_window->m_events.keyboardKey.listen([this](const Input::SKeyboardKeyEvent& event) {
+        if (event.down)
+            onKey(event);
+    });
+
     m_area->setReceivesMouse(true);
 
     m_area->setMouseAxis2([this](const Input::SAxisEvent& event) { zoomBy(m_scrollSteps.add(event), m_window->cursorPos()); });
@@ -106,14 +115,40 @@ void CViewer::onLoaded(const SImageLoadEvent& event) {
     update();
 }
 
+void CViewer::onKey(const Input::SKeyboardKeyEvent& event) {
+    // caps lock, too
+    switch (xkb_keysym_to_lower(event.xkbKeysym)) {
+        case XKB_KEY_plus:
+        case XKB_KEY_equal:
+        case XKB_KEY_KP_Add: zoomBy(1, center()); break;
+        case XKB_KEY_minus:
+        case XKB_KEY_KP_Subtract: zoomBy(-1, center()); break;
+        case XKB_KEY_0:
+        case XKB_KEY_KP_0:
+            m_view.fit();
+            update();
+            break;
+        case XKB_KEY_1:
+        case XKB_KEY_KP_1:
+            m_view.zoomTo(1, center());
+            update();
+            break;
+        case XKB_KEY_Left: moveBy({MOVE_STEP, 0.0}); break;
+        case XKB_KEY_Right: moveBy({-MOVE_STEP, 0.0}); break;
+        case XKB_KEY_Up: moveBy({0.0, MOVE_STEP}); break;
+        case XKB_KEY_Down: moveBy({0.0, -MOVE_STEP}); break;
+        case XKB_KEY_q:
+        case XKB_KEY_Escape: m_events.closed.emit(); break;
+        default: break;
+    }
+}
+
 void CViewer::onMouseMove(const Vector2D& pos) {
     if (!m_dragFrom)
         return;
 
-    m_view.move(pos - *m_dragFrom);
+    moveBy(pos - *m_dragFrom);
     m_dragFrom = pos;
-
-    update();
 }
 
 void CViewer::setDragging(std::optional<Vector2D> from) {
@@ -127,6 +162,15 @@ void CViewer::zoomBy(int steps, const Vector2D& pos) {
 
     m_view.zoomTo(m_view.zoom() * std::pow(ZOOM_PER_STEP, steps), pos);
     update();
+}
+
+void CViewer::moveBy(const Vector2D& delta) {
+    m_view.move(delta);
+    update();
+}
+
+Vector2D CViewer::center() const {
+    return m_window->pixelSize() / m_window->scale() / 2;
 }
 
 void CViewer::update() {

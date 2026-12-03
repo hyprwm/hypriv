@@ -13,6 +13,10 @@
 #include <hyprutils/signal/Signal.hpp>
 
 namespace Hyprtoolkit {
+    namespace Input {
+        struct SKeyboardKeyEvent;
+    }
+
     class CImageElement;
     class CNullElement;
     class CScrollAreaElement;
@@ -41,11 +45,17 @@ class CViewer {
   private:
     void initInput();
     void onLoaded(const Hyprtoolkit::SImageLoadEvent& event);
+    void onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
     void onMouseMove(const Hyprutils::Math::Vector2D& pos);
     void setDragging(std::optional<Hyprutils::Math::Vector2D> from);
 
     // up is in
     void zoomBy(int steps, const Hyprutils::Math::Vector2D& pos);
+
+    void moveBy(const Hyprutils::Math::Vector2D& delta);
+
+    // of the window
+    Hyprutils::Math::Vector2D center() const;
 
     // shows the image where the view says
     void                                update();
@@ -64,6 +74,7 @@ class CViewer {
 
     struct {
         Hyprutils::Signal::CHyprSignalListener closeRequest;
+        Hyprutils::Signal::CHyprSignalListener key;
         Hyprutils::Signal::CHyprSignalListener resized;
     } m_listeners;
 };
