@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -41,6 +42,42 @@ TEST_F(CDetailsTest, readsAnImage) {
     EXPECT_EQ(DETAILS->mimeType, "image/jpeg");
 }
 
+TEST_F(CDetailsTest, readsAllTheMetadata) {
+    const auto PATH  = m_directory / "a.jpg";
+    const auto IMAGE = Exiv2::ImageFactory::create(Exiv2::ImageType::jpeg, PATH.string());
+
+    IMAGE->exifData()["Exif.Image.Make"]           = "Hypr";
+    IMAGE->exifData()["Exif.Photo.ExposureTime"]   = Exiv2::URational{1, 200};
+    IMAGE->iptcData()["Iptc.Application2.Caption"] = "A cat";
+    IMAGE->xmpData()["Xmp.xmp.CreatorTool"]        = "hypriv";
+    IMAGE->writeMetadata();
+
+    const auto DETAILS = readDetails(PATH);
+    ASSERT_TRUE(DETAILS) << DETAILS.error();
+
+    const auto FIND = [&DETAILS](std::string_view family, std::string_view group) {
+        return std::ranges::find_if(DETAILS->metadata, [&](const auto& datum) { return datum.family == family && datum.group == group; });
+    };
+
+    const auto MAKE = FIND("Exif", "Image");
+    ASSERT_NE(MAKE, DETAILS->metadata.end());
+    EXPECT_EQ(MAKE->label, "Manufacturer");
+    EXPECT_EQ(MAKE->value, "Hypr");
+
+    // printed the way people read it
+    const auto EXPOSURE = FIND("Exif", "Photo");
+    ASSERT_NE(EXPOSURE, DETAILS->metadata.end());
+    EXPECT_EQ(EXPOSURE->value, "1/200 s");
+
+    const auto CAPTION = FIND("Iptc", "Application2");
+    ASSERT_NE(CAPTION, DETAILS->metadata.end());
+    EXPECT_EQ(CAPTION->value, "A cat");
+
+    const auto TOOL = FIND("Xmp", "xmp");
+    ASSERT_NE(TOOL, DETAILS->metadata.end());
+    EXPECT_EQ(TOOL->value, "hypriv");
+}
+
 TEST_F(CDetailsTest, pathsAreAbsolute) {
     const auto PATH = m_directory / "a.jpg";
     Exiv2::ImageFactory::create(Exiv2::ImageType::jpeg, PATH.string());
@@ -64,6 +101,7 @@ TEST_F(CDetailsTest, filesExiv2DoesntKnowHaveNoType) {
 
     EXPECT_EQ(DETAILS->size, 5);
     EXPECT_EQ(DETAILS->mimeType, "");
+    EXPECT_TRUE(DETAILS->metadata.empty());
 }
 
 TEST_F(CDetailsTest, missingFilesFail) {

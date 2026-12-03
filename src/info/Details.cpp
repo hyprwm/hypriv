@@ -18,6 +18,19 @@ static void logExiv2(int level, const char* message) {
     g_logger->log(LOG_DEBUG, "exiv2: {}", view);
 }
 
+// exif, iptc or xmp. Exif has what some of the others need to be printed
+template <typename T>
+static void addMetadata(SDetails& details, const T& data, const Exiv2::ExifData& exif) {
+    for (const auto& datum : data) {
+        details.metadata.emplace_back(SMetadatum{
+            .family = datum.familyName(),
+            .group  = datum.groupName(),
+            .label  = datum.tagLabel().empty() ? datum.tagName() : datum.tagLabel(),
+            .value  = datum.print(&exif),
+        });
+    }
+}
+
 // what exiv2 knows
 static void addImageDetails(SDetails& details) {
     Exiv2::LogMsg::setHandler(logExiv2);
@@ -25,6 +38,13 @@ static void addImageDetails(SDetails& details) {
     try {
         const auto IMAGE = Exiv2::ImageFactory::open(details.path.string());
         details.mimeType = IMAGE->mimeType();
+
+        // it might not be able to, the type is still something
+        IMAGE->readMetadata();
+
+        addMetadata(details, IMAGE->exifData(), IMAGE->exifData());
+        addMetadata(details, IMAGE->iptcData(), IMAGE->exifData());
+        addMetadata(details, IMAGE->xmpData(), IMAGE->exifData());
     } catch (const Exiv2::Error& e) { g_logger->log(LOG_DEBUG, "exiv2 can't read {}: {}", details.path.string(), e.what()); }
 }
 
