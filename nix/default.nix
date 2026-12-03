@@ -3,6 +3,7 @@
   stdenv,
   cmake,
   pkg-config,
+  gtest,
   hyprtoolkit,
   hyprutils,
   libxkbcommon,
@@ -20,6 +21,7 @@ stdenv.mkDerivation {
   ];
 
   buildInputs = [
+    gtest
     hyprtoolkit
     hyprutils
     libxkbcommon
