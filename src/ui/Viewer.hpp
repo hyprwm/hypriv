@@ -28,6 +28,7 @@ namespace Hyprtoolkit {
     struct SImageLoadEvent;
 }
 
+class CArrows;
 class CDetailsPanel;
 class CStatusBar;
 
@@ -87,6 +88,7 @@ class CViewer {
     SP<Hyprtoolkit::CTextElement> m_error;
     UP<CStatusBar>                m_statusBar;
     UP<CDetailsPanel>             m_detailsPanel;
+    UP<CArrows>                   m_arrows;
 
     CFolder                       m_folder;
     std::optional<Info::SDetails> m_details;

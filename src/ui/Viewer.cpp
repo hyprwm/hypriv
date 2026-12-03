@@ -1,4 +1,5 @@
 #include "Viewer.hpp"
+#include "Arrows.hpp"
 #include "DetailsPanel.hpp"
 #include "StatusBar.hpp"
 
@@ -45,11 +46,8 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
                  ->scrollY(true)
                  ->blockUserScroll(true)
                  ->showScrollbar(false)
-                 ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})
+                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                  ->commence();
-
-    // whatever the details and the status bar don't take
-    m_area->setGrow(true);
 
     // where the image is. Not the image itself, resizing that would reload it. Empty until it's loaded
     m_frame = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {0, 0}})->commence();
@@ -73,10 +71,21 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
 
     m_statusBar    = makeUnique<CStatusBar>(backend, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
     m_detailsPanel = makeUnique<CDetailsPanel>(backend);
+    m_arrows       = makeUnique<CArrows>(backend, [this] { showPrevious(); }, [this] { showNext(); });
+
+    // there's nothing to go to
+    if (m_folder.count() < 2)
+        m_arrows->element()->setVisible(false);
+
+    // whatever the details and the status bar don't take, with the arrows over it
+    const auto VIEWPORT = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})->commence();
+    VIEWPORT->setGrow(true);
+    VIEWPORT->addChild(m_area);
+    VIEWPORT->addChild(m_arrows->element());
 
     const auto CONTENT = CRowLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
     CONTENT->setGrow(true);
-    CONTENT->addChild(m_area);
+    CONTENT->addChild(VIEWPORT);
     CONTENT->addChild(m_detailsPanel->element());
 
     const auto LAYOUT = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
