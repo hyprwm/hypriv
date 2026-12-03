@@ -5,6 +5,7 @@
 #include "../helpers/Memory.hpp"
 #include "../view/View.hpp"
 
+#include <optional>
 #include <string>
 
 #include <hyprutils/math/Vector2D.hpp>
@@ -40,6 +41,8 @@ class CViewer {
   private:
     void initInput();
     void onLoaded(const Hyprtoolkit::SImageLoadEvent& event);
+    void onMouseMove(const Hyprutils::Math::Vector2D& pos);
+    void setDragging(std::optional<Hyprutils::Math::Vector2D> from);
 
     // up is in
     void zoomBy(int steps, const Hyprutils::Math::Vector2D& pos);
@@ -54,7 +57,10 @@ class CViewer {
 
     CView                               m_view;
     CScrollSteps                        m_scrollSteps;
-    bool                                m_loaded = false;
+
+    // where the cursor was, while the image is dragged
+    std::optional<Hyprutils::Math::Vector2D> m_dragFrom;
+    bool                                     m_loaded = false;
 
     struct {
         Hyprutils::Signal::CHyprSignalListener closeRequest;

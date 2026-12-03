@@ -78,6 +78,20 @@ void CViewer::initInput() {
     m_area->setReceivesMouse(true);
 
     m_area->setMouseAxis2([this](const Input::SAxisEvent& event) { zoomBy(m_scrollSteps.add(event), m_window->cursorPos()); });
+
+    m_area->setMouseButton2([this](const Input::SMouseButtonEvent& event) {
+        if (event.button != Input::MOUSE_BUTTON_LEFT)
+            return;
+
+        setDragging(event.down ? std::optional{event.local} : std::nullopt);
+    });
+
+    m_area->setMouseMove([this](const Vector2D& local) { onMouseMove(local); });
+
+    // the release might never reach us
+    m_area->setMouseLeave([this] { setDragging(std::nullopt); });
+
+    setDragging(std::nullopt);
 }
 
 void CViewer::onLoaded(const SImageLoadEvent& event) {
@@ -90,6 +104,21 @@ void CViewer::onLoaded(const SImageLoadEvent& event) {
     // at 100%, a pixel of the image is one on the screen
     m_view.setImageSize(event.pixelSize / m_window->scale());
     update();
+}
+
+void CViewer::onMouseMove(const Vector2D& pos) {
+    if (!m_dragFrom)
+        return;
+
+    m_view.move(pos - *m_dragFrom);
+    m_dragFrom = pos;
+
+    update();
+}
+
+void CViewer::setDragging(std::optional<Vector2D> from) {
+    m_dragFrom = from;
+    m_area->setPointerShape(from ? HT_POINTER_GRABBING : HT_POINTER_GRAB);
 }
 
 void CViewer::zoomBy(int steps, const Vector2D& pos) {
