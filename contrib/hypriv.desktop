@@ -1,5 +1,6 @@
 [Desktop Entry]
-Name=Image Viewer
+Name=hypriv
+GenericName=Image Viewer
 Comment=View images
 Exec=hypriv %f
 Icon=image-viewer
