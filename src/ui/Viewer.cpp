@@ -348,6 +348,13 @@ void CViewer::onKey(const Input::SKeyboardKeyEvent& event) {
                 m_events.closed.emit();
             break;
         case XKB_KEY_q: m_events.closed.emit(); break;
+        // with shift it's the path, like in a terminal
+        case XKB_KEY_c:
+            if ((event.modMask & Input::HT_MODIFIER_CTRL_SHIFT) == Input::HT_MODIFIER_CTRL_SHIFT)
+                copyPath();
+            else if (event.modMask & Input::HT_MODIFIER_CTRL)
+                copyImage();
+            break;
         default: break;
     }
 }
