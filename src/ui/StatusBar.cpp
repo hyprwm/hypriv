@@ -4,12 +4,14 @@
 #include "../info/Details.hpp"
 #include "../info/Readable.hpp"
 
+#include <chrono>
 #include <format>
 #include <numbers>
 #include <ranges>
 #include <vector>
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/core/Timer.hpp>
 #include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
@@ -22,6 +24,8 @@ using namespace Hyprutils::Math;
 constexpr double HEIGHT  = 32;
 constexpr double PADDING = 4;
 constexpr size_t GAP     = 6;
+
+constexpr auto   MESSAGE_TIME = std::chrono::seconds{2};
 
 // an "i" in a circle
 static void drawDetails(cairo_t* cairo) {
@@ -57,7 +61,7 @@ std::string UI::statusText(std::string_view name, size_t index, size_t count, co
     return parts | std::views::join_with(std::string_view{" · "}) | std::ranges::to<std::string>();
 }
 
-CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) {
+CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) : m_backend(backend) {
     const auto WEAK = WP<IBackend>{backend};
 
     m_background = CRectangleBuilder::begin()
@@ -76,6 +80,15 @@ CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) 
                  ->async(false)
                  ->commence();
 
+    m_message = CTextBuilder::begin()
+                    ->markup(false)
+                    ->color([WEAK] { return WEAK->getPalette()->m_colors.text; })
+                    ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1, 1}})
+                    ->noEllipsize(true)
+                    ->async(false)
+                    ->commence();
+    m_message->setVisible(false);
+
     m_detailsButton = makeUnique<CBarButton>(backend, HEIGHT - (PADDING * 2), CBarButton::withTextColor(backend, drawDetails), std::move(onDetails));
 
     // pushes the button to the end
@@ -84,11 +97,15 @@ CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) 
 
     m_layout->addChild(m_text);
     m_layout->addChild(SPACER);
+    m_layout->addChild(m_message);
     m_layout->addChild(m_detailsButton->element());
     m_background->addChild(m_layout);
 }
 
-CStatusBar::~CStatusBar() = default;
+CStatusBar::~CStatusBar() {
+    if (m_messageTimer)
+        m_messageTimer->cancel();
+}
 
 SP<IElement> CStatusBar::element() const {
     return m_background;
@@ -105,4 +122,30 @@ void CStatusBar::setText(std::string&& text) {
 
     m_shown = std::move(text);
     m_text->setText(std::string{m_shown});
+}
+
+void CStatusBar::showMessage(std::string&& message) {
+    // e.g. a key pressed again, it'd be shown twice in a row
+    if (!m_messages.empty() && m_messages.back() == message)
+        return;
+
+    m_messages.emplace_back(std::move(message));
+
+    // the rest wait for the one that's shown
+    if (m_messages.size() == 1)
+        showFirstMessage();
+}
+
+void CStatusBar::showFirstMessage() {
+    m_message->setText(std::string{m_messages.front()});
+    m_message->setVisible(true);
+
+    m_messageTimer = m_backend->addTimer(MESSAGE_TIME, [this] {
+        m_messages.pop_front();
+
+        if (m_messages.empty())
+            m_message->setVisible(false);
+        else
+            showFirstMessage();
+    });
 }

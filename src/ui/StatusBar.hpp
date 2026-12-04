@@ -3,6 +3,7 @@
 #include "../helpers/Memory.hpp"
 
 #include <cstddef>
+#include <deque>
 #include <functional>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@ namespace Hyprtoolkit {
     class CRectangleElement;
     class CRowLayoutElement;
     class CTextElement;
+    class CTimer;
     class IBackend;
     class IElement;
 }
@@ -40,11 +42,22 @@ class CStatusBar {
     void                      setText(std::string&& text);
     void                      setDetailsShown(bool shown);
 
+    // on the right for a bit, after the ones before it
+    void showMessage(std::string&& message);
+
   private:
+    void                               showFirstMessage();
+
+    WP<Hyprtoolkit::IBackend>          m_backend;
     SP<Hyprtoolkit::CRectangleElement> m_background;
     SP<Hyprtoolkit::CRowLayoutElement> m_layout;
     SP<Hyprtoolkit::CTextElement>      m_text;
+    SP<Hyprtoolkit::CTextElement>      m_message;
     UP<CBarButton>                     m_detailsButton;
 
     std::string                        m_shown;
+
+    // the first one is shown
+    std::deque<std::string>  m_messages;
+    ASP<Hyprtoolkit::CTimer> m_messageTimer;
 };
