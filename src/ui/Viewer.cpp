@@ -3,6 +3,7 @@
 #include "DetailsPanel.hpp"
 #include "StatusBar.hpp"
 
+#include "../clipboard/Clipboard.hpp"
 #include "../helpers/Logger.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
@@ -14,6 +15,8 @@
 #include <hyprtoolkit/element/ScrollArea.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
+#include <hyprtoolkit/system/Icons.hpp>
+#include <hyprtoolkit/window/ContextMenu.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
 #include <cmath>
@@ -28,7 +31,16 @@ using namespace Hyprutils::Math;
 constexpr double ZOOM_PER_STEP = 1.25;
 constexpr double MOVE_STEP     = 100;
 
-CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path) {
+// from the icon theme, nothing if there's no such icon
+static SP<CContextMenuItem> menuItem(const SP<ISystemIconFactory>& icons, std::string&& name, const std::string& icon, std::function<void()>&& action) {
+    return CContextMenuItemBuilder::begin()
+        ->name(std::move(name))
+        ->icon(icons->lookupIcon(icon))
+        ->onActivated([action = std::move(action)](SP<CContextMenuItem>) { action(); })
+        ->commence();
+}
+
+CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_backend(backend), m_folder(path) {
     // the title comes with show()
     m_window = CWindowBuilder::begin()->appClass("hypriv")->preferredSize({1280, 720})->commence();
 
@@ -82,6 +94,7 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_folder(path)
     m_statusBar    = makeUnique<CStatusBar>(backend, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
     m_detailsPanel = makeUnique<CDetailsPanel>(backend);
     m_arrows       = makeUnique<CArrows>(backend, [this] { showPrevious(); }, [this] { showNext(); });
+    m_menu         = CContextMenuBuilder::begin()->commence();
 
     // there's nothing to go to
     if (m_folder.count() < 2)
@@ -146,6 +159,12 @@ void CViewer::initInput() {
     m_area->setMouseAxis2([this](const Input::SAxisEvent& event) { zoomBy(m_scrollSteps.add(event), m_window->cursorPos()); });
 
     m_area->setMouseButton2([this](const Input::SMouseButtonEvent& event) {
+        // on the press, the menu grabs input with it
+        if (event.button == Input::MOUSE_BUTTON_RIGHT && event.down) {
+            openMenu();
+            return;
+        }
+
         if (event.button != Input::MOUSE_BUTTON_LEFT)
             return;
 
@@ -213,6 +232,65 @@ void CViewer::showPrevious() {
     show();
 }
 
+void CViewer::openMenu() {
+    m_menu->rebuild()->items(menuItems())->commence();
+    m_menu->open(m_window, m_window->cursorPos());
+}
+
+std::vector<SP<CContextMenuItem>> CViewer::menuItems() {
+    const auto                        ICONS = m_backend->systemIcons();
+    std::vector<SP<CContextMenuItem>> items;
+
+    if (canCopyImage())
+        items.emplace_back(menuItem(ICONS, "Copy image", "edit-copy", [this] { copyImage(); }));
+
+    items.emplace_back(menuItem(ICONS, "Copy path", "edit-copy", [this] { copyPath(); }));
+
+    items.emplace_back(CContextMenuItem::separator());
+    items.emplace_back(menuItem(ICONS, "Zoom in", "zoom-in", [this] { zoomBy(1, center()); }));
+    items.emplace_back(menuItem(ICONS, "Zoom out", "zoom-out", [this] { zoomBy(-1, center()); }));
+    items.emplace_back(menuItem(ICONS, "Fit", "zoom-fit-best", [this] { fit(); }));
+    items.emplace_back(menuItem(ICONS, "Original size", "zoom-original", [this] { zoomToOriginal(); }));
+
+    if (m_folder.count() > 1) {
+        items.emplace_back(CContextMenuItem::separator());
+        items.emplace_back(menuItem(ICONS, "Previous", "go-previous", [this] { showPrevious(); }));
+        items.emplace_back(menuItem(ICONS, "Next", "go-next", [this] { showNext(); }));
+    }
+
+    const bool DETAILS_SHOWN = m_detailsPanel->element()->visible();
+    items.emplace_back(CContextMenuItem::separator());
+    items.emplace_back(menuItem(ICONS, DETAILS_SHOWN ? "Hide details" : "Show details", "dialog-information", [this] { setDetailsShown(!m_detailsPanel->element()->visible()); }));
+
+    return items;
+}
+
+bool CViewer::canCopyImage() const {
+    return m_details && !m_details->mimeType.empty();
+}
+
+void CViewer::copyImage() {
+    if (!canCopyImage()) {
+        m_statusBar->showMessage("Can't copy this image");
+        return;
+    }
+
+    auto offers = Clipboard::imageOffers(m_folder.current(), m_details->mimeType);
+    if (!offers) {
+        g_logger->log(LOG_ERR, "Couldn't copy the image: {}", offers.error());
+        m_statusBar->showMessage("Couldn't copy the image");
+        return;
+    }
+
+    m_backend->clipboard()->setData(std::move(*offers));
+    m_statusBar->showMessage("Image copied");
+}
+
+void CViewer::copyPath() {
+    m_backend->clipboard()->setText(m_folder.current().string());
+    m_statusBar->showMessage("Path copied");
+}
+
 void CViewer::onLoaded(const SImageLoadEvent& event) {
     // svgs are loaded again at the size they're shown at. The first one is the size
     if (m_pixelSize)
@@ -241,15 +319,9 @@ void CViewer::onKey(const Input::SKeyboardKeyEvent& event) {
         case XKB_KEY_minus:
         case XKB_KEY_KP_Subtract: zoomBy(-1, center()); break;
         case XKB_KEY_0:
-        case XKB_KEY_KP_0:
-            m_view.fit();
-            update();
-            break;
+        case XKB_KEY_KP_0: fit(); break;
         case XKB_KEY_1:
-        case XKB_KEY_KP_1:
-            m_view.zoomTo(1, center());
-            update();
-            break;
+        case XKB_KEY_KP_1: zoomToOriginal(); break;
         // there's nowhere to move to while it fits
         case XKB_KEY_Left:
             if (m_view.fitting())
@@ -307,6 +379,16 @@ void CViewer::toggleZoom(const Vector2D& pos) {
     else
         m_view.fit();
 
+    update();
+}
+
+void CViewer::fit() {
+    m_view.fit();
+    update();
+}
+
+void CViewer::zoomToOriginal() {
+    m_view.zoomTo(1, center());
     update();
 }
 

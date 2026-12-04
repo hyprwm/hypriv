@@ -9,6 +9,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <hyprutils/math/Vector2D.hpp>
 #include <hyprutils/signal/Listener.hpp>
@@ -19,6 +20,8 @@ namespace Hyprtoolkit {
         struct SKeyboardKeyEvent;
     }
 
+    class CContextMenu;
+    class CContextMenuItem;
     class CImageElement;
     class CNullElement;
     class CScrollAreaElement;
@@ -59,6 +62,15 @@ class CViewer {
     void showNext();
     void showPrevious();
 
+    // on the cursor
+    void                                           openMenu();
+    std::vector<SP<Hyprtoolkit::CContextMenuItem>> menuItems();
+
+    // it's copied as it is, which needs to know what it is
+    bool canCopyImage() const;
+    void copyImage();
+    void copyPath();
+
     void onLoaded(const Hyprtoolkit::SImageLoadEvent& event);
     void onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
     void onMouseMove(const Hyprutils::Math::Vector2D& pos);
@@ -69,6 +81,9 @@ class CViewer {
 
     // between fitting and 100%
     void toggleZoom(const Hyprutils::Math::Vector2D& pos);
+
+    void fit();
+    void zoomToOriginal();
 
     void moveBy(const Hyprutils::Math::Vector2D& delta);
 
@@ -81,6 +96,7 @@ class CViewer {
     void                                updateDetails();
     void                                setDetailsShown(bool shown);
 
+    WP<Hyprtoolkit::IBackend>           m_backend;
     SP<Hyprtoolkit::IWindow>            m_window;
     SP<Hyprtoolkit::CScrollAreaElement> m_area;
     SP<Hyprtoolkit::CNullElement>       m_frame;
@@ -91,6 +107,7 @@ class CViewer {
     UP<CStatusBar>                m_statusBar;
     UP<CDetailsPanel>             m_detailsPanel;
     UP<CArrows>                   m_arrows;
+    SP<Hyprtoolkit::CContextMenu> m_menu;
 
     CFolder                       m_folder;
     std::optional<Info::SDetails> m_details;
