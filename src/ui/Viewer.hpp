@@ -53,7 +53,16 @@ class CViewer {
     } m_events;
 
   private:
+    // once there's an image to show
+    void buildImageUi();
     void initInput();
+
+    // files dropped anywhere on the window are opened
+    void initDrops();
+    void onDropped(const std::optional<std::string>& uriList);
+
+    // a new folder, from its current image
+    void showFolder();
 
     // the current image of the folder, from the start
     void show();

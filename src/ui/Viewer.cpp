@@ -7,6 +7,7 @@
 #include "../helpers/Logger.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/core/DragAndDrop.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Image.hpp>
 #include <hyprtoolkit/element/Null.hpp>
@@ -19,6 +20,7 @@
 #include <hyprtoolkit/window/ContextMenu.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 
@@ -30,6 +32,9 @@ using namespace Hyprutils::Math;
 
 constexpr double ZOOM_PER_STEP = 1.25;
 constexpr double MOVE_STEP     = 100;
+
+// files dropped from a file manager
+constexpr const char* URI_LIST_MIME = "text/uri-list";
 
 // from the icon theme, nothing if there's no such icon
 static SP<CContextMenuItem> menuItem(const SP<ISystemIconFactory>& icons, std::string&& name, const std::string& icon, std::function<void()>&& action) {
@@ -65,11 +70,31 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_backend(back
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
 
     m_window->m_rootElement->addChild(BACKGROUND);
+    m_window->m_rootElement->addChild(m_error);
 
-    if (path.empty()) {
+    initDrops();
+
+    if (path.empty())
         showNothing();
-        return;
-    }
+    else
+        showFolder();
+}
+
+CViewer::~CViewer() {
+    if (m_window)
+        m_window->close();
+}
+
+bool CViewer::open() {
+    if (!m_window)
+        return false;
+
+    m_window->open();
+    return true;
+}
+
+void CViewer::buildImageUi() {
+    const auto BACKEND = m_backend.lock();
 
     // only clips: a zoomed in image is bigger than the window, and it'd be squished into it otherwise
     m_area = CScrollAreaBuilder::begin()
@@ -91,14 +116,10 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_backend(back
                   ->onLoaded([this](SP<CImageElement>, const SImageLoadEvent& event) { onLoaded(event); })
                   ->commence();
 
-    m_statusBar    = makeUnique<CStatusBar>(backend, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
-    m_detailsPanel = makeUnique<CDetailsPanel>(backend);
-    m_arrows       = makeUnique<CArrows>(backend, [this] { showPrevious(); }, [this] { showNext(); });
+    m_statusBar    = makeUnique<CStatusBar>(BACKEND, [this] { setDetailsShown(!m_detailsPanel->element()->visible()); });
+    m_detailsPanel = makeUnique<CDetailsPanel>(BACKEND);
+    m_arrows       = makeUnique<CArrows>(BACKEND, [this] { showPrevious(); }, [this] { showNext(); });
     m_menu         = CContextMenuBuilder::begin()->commence();
-
-    // there's nothing to go to
-    if (m_folder.count() < 2)
-        m_arrows->element()->setVisible(false);
 
     // whatever the details and the status bar don't take, with the arrows over it
     const auto VIEWPORT = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})->commence();
@@ -115,13 +136,12 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_backend(back
     LAYOUT->addChild(CONTENT);
     LAYOUT->addChild(m_statusBar->element());
 
-    m_window->m_rootElement->addChild(LAYOUT);
-    m_window->m_rootElement->addChild(m_error);
+    // over the background, under the error
+    m_window->m_rootElement->insertChild(LAYOUT, 1);
     m_area->addChild(m_frame);
     m_frame->addChild(m_image);
 
     initInput();
-    show();
     setDetailsShown(false);
 
     // the image is shown in what's left by the rest
@@ -135,17 +155,48 @@ CViewer::CViewer(SP<IBackend> backend, const std::string& path) : m_backend(back
     });
 }
 
-CViewer::~CViewer() {
-    if (m_window)
-        m_window->close();
+void CViewer::initDrops() {
+    const auto ROOT = m_window->m_rootElement;
+    ROOT->setReceivesDrops(true);
+
+    ROOT->setDragEnter([](const SDragEvent& event) {
+        if (!std::ranges::contains(event.offer->mimeTypes(), URI_LIST_MIME)) {
+            event.offer->accept(std::nullopt);
+            return;
+        }
+
+        event.offer->setActions(HT_DND_ACTION_COPY, HT_DND_ACTION_COPY);
+        event.offer->accept(URI_LIST_MIME);
+    });
+
+    // the offer is kept until it's read
+    ROOT->setDrop([this](const SDragEvent& event) { event.offer->receive(URI_LIST_MIME, [this, offer = event.offer](std::optional<std::string>&& data) { onDropped(data); }); });
 }
 
-bool CViewer::open() {
-    if (!m_window)
-        return false;
+void CViewer::onDropped(const std::optional<std::string>& uriList) {
+    const auto PATHS = uriList ? filePathsFromUriList(*uriList) : std::vector<std::string>{};
 
-    m_window->open();
-    return true;
+    if (PATHS.empty()) {
+        g_logger->log(LOG_WARN, "Nothing to open in the drop");
+
+        if (m_statusBar)
+            m_statusBar->showMessage("Couldn't open that");
+        return;
+    }
+
+    // like from the command line, its folder comes with it
+    m_folder = CFolder{PATHS.front()};
+    showFolder();
+}
+
+void CViewer::showFolder() {
+    if (!m_area)
+        buildImageUi();
+
+    // there's nothing to go to
+    m_arrows->element()->setVisible(m_folder.count() > 1);
+
+    show();
 }
 
 void CViewer::initInput() {
@@ -211,9 +262,8 @@ void CViewer::show() {
 
 void CViewer::showNothing() {
     m_window->setTitle("hypriv");
-    m_error->rebuild()->text("No image selected")->commence();
+    m_error->rebuild()->text("Drop an image here")->commence();
     m_error->setVisible(true);
-    m_window->m_rootElement->addChild(m_error);
 
     m_listeners.key = m_window->m_events.keyboardKey.listen([this](const Input::SKeyboardKeyEvent& event) {
         const auto KEY = xkb_keysym_to_lower(event.xkbKeysym);
