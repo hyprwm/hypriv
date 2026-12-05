@@ -6,7 +6,6 @@
 
 #include <chrono>
 #include <format>
-#include <numbers>
 #include <ranges>
 #include <vector>
 
@@ -17,6 +16,7 @@
 #include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
+#include <hyprtoolkit/system/Icons.hpp>
 
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
@@ -26,19 +26,6 @@ constexpr double PADDING = 4;
 constexpr size_t GAP     = 6;
 
 constexpr auto   MESSAGE_TIME = std::chrono::seconds{2};
-
-// an "i" in a circle
-static void drawDetails(cairo_t* cairo) {
-    cairo_set_line_width(cairo, 0.09);
-    cairo_arc(cairo, 0.5, 0.5, 0.45, 0, 2 * std::numbers::pi);
-    cairo_stroke(cairo);
-
-    cairo_arc(cairo, 0.5, 0.28, 0.07, 0, 2 * std::numbers::pi);
-    cairo_fill(cairo);
-
-    cairo_rectangle(cairo, 0.455, 0.42, 0.09, 0.34);
-    cairo_fill(cairo);
-}
 
 std::string UI::statusText(std::string_view name, size_t index, size_t count, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize, double zoom) {
     std::vector<std::string> parts = {std::string{name}};
@@ -89,7 +76,7 @@ CStatusBar::CStatusBar(SP<IBackend> backend, std::function<void()>&& onDetails) 
                     ->commence();
     m_message->setVisible(false);
 
-    m_detailsButton = makeUnique<CBarButton>(backend, HEIGHT - (PADDING * 2), CBarButton::withTextColor(backend, drawDetails), std::move(onDetails));
+    m_detailsButton = makeUnique<CBarButton>(backend, HEIGHT - (PADDING * 2), backend->systemIcons()->lookupIcon("documentinfo"), std::move(onDetails));
 
     // pushes the button to the end
     const auto SPACER = CNullBuilder::begin()->commence();

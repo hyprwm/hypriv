@@ -4,26 +4,18 @@
 
 #include <functional>
 
-#include <cairo/cairo.h>
-#include <hyprutils/math/Vector2D.hpp>
-
 namespace Hyprtoolkit {
     class CRectangleElement;
     class IBackend;
     class IElement;
+    class ISystemIconDescription;
 }
 
-// a small square with something drawn onto it
+// a small square with an icon on it
 class CBarButton {
   public:
-    // draws onto a square with sides of 1
-    using DrawFn = std::function<void(cairo_t*)>;
-
-    // for drawing with the color of text
-    static DrawFn withTextColor(SP<Hyprtoolkit::IBackend> backend, DrawFn&& draw);
-
     // size is of a side
-    CBarButton(SP<Hyprtoolkit::IBackend> backend, double size, DrawFn&& draw, std::function<void()>&& onClick);
+    CBarButton(SP<Hyprtoolkit::IBackend> backend, double size, SP<Hyprtoolkit::ISystemIconDescription> icon, std::function<void()>&& onClick);
     ~CBarButton() = default;
 
     CBarButton(const CBarButton&) = delete;

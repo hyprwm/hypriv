@@ -1,24 +1,17 @@
 #include "BarButton.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
-#include <hyprtoolkit/element/Canvas.hpp>
+#include <hyprtoolkit/element/Image.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
+#include <hyprtoolkit/system/Icons.hpp>
 
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
 
-constexpr double   MARGIN = 5;
+constexpr double MARGIN = 5;
 
-CBarButton::DrawFn CBarButton::withTextColor(SP<IBackend> backend, DrawFn&& draw) {
-    return [weak = WP<IBackend>{backend}, draw = std::move(draw)](cairo_t* cairo) {
-        const auto COLOR = weak->getPalette()->m_colors.text;
-        cairo_set_source_rgba(cairo, COLOR.r, COLOR.g, COLOR.b, COLOR.a);
-        draw(cairo);
-    };
-}
-
-CBarButton::CBarButton(SP<IBackend> backend, double size, DrawFn&& draw, std::function<void()>&& onClick) {
+CBarButton::CBarButton(SP<IBackend> backend, double size, SP<ISystemIconDescription> icon, std::function<void()>&& onClick) {
     const auto WEAK = WP<IBackend>{backend};
 
     m_background = CRectangleBuilder::begin()
@@ -35,16 +28,13 @@ CBarButton::CBarButton(SP<IBackend> backend, double size, DrawFn&& draw, std::fu
                        ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {size, size}})
                        ->commence();
 
-    auto canvas = CCanvasBuilder::begin()
-                      ->draw([size, draw = std::move(draw)](cairo_t* cairo, const CBox& region) {
-                          const double CONTENT = size - (MARGIN * 2);
-                          cairo_scale(cairo, CONTENT, CONTENT);
-                          draw(cairo);
-                      })
-                      ->commence();
+    // nothing shown if the icon theme doesn't have it
+    if (icon->exists()) {
+        auto image = CImageBuilder::begin()->icon(icon)->fitMode(IMAGE_FIT_MODE_CONTAIN)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
 
-    canvas->setMargin(MARGIN);
-    m_background->addChild(canvas);
+        image->setMargin(MARGIN);
+        m_background->addChild(image);
+    }
 
     m_background->setReceivesMouse(true);
     m_background->setPointerShape(HT_POINTER_POINTER);
