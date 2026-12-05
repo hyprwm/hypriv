@@ -28,6 +28,5 @@ cmake --build build -j$(nproc)
 Dependencies:
 - hyprtoolkit
 - hyprutils
-- cairo
 - exiv2
 - xkbcommon
