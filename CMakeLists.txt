@@ -19,7 +19,7 @@ pkg_check_modules(
   REQUIRED
   IMPORTED_TARGET
   exiv2
-  hyprtoolkit>=0.7.0
+  hyprtoolkit>=0.8.0
   hyprutils>=0.14.4
   libdrm
   pixman-1
