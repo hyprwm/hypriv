@@ -1,30 +1,18 @@
 #include "info/Color.hpp"
 #include "helpers/Memory.hpp"
+#include "Bytes.hpp"
 
 #include <gtest/gtest.h>
 
 #include <sstream>
 
 using namespace Info;
+using Bytes::appendU32;
+using Bytes::iccCicp;
+using Bytes::iccProfile;
+using Bytes::pngChunk;
 
-constexpr std::string_view SIGNATURE = "\x89PNG\r\n\x1A\n";
-
-static void                appendU32(std::string& out, uint32_t value) {
-    out += sc<char>(value >> 24);
-    out += sc<char>(value >> 16);
-    out += sc<char>(value >> 8);
-    out += sc<char>(value);
-}
-
-// with a zeroed CRC, nothing checks it
-static std::string chunk(std::string_view type, const std::string& data) {
-    std::string out;
-    appendU32(out, data.size());
-    out += type;
-    out += data;
-    appendU32(out, 0);
-    return out;
-}
+constexpr auto     SIGNATURE = Bytes::PNG_SIGNATURE;
 
 static std::string ihdr(uint8_t bitDepth, uint8_t colorType) {
     std::string data;
@@ -33,7 +21,7 @@ static std::string ihdr(uint8_t bitDepth, uint8_t colorType) {
     data += sc<char>(bitDepth);
     data += sc<char>(colorType);
     data += std::string(3, '\0');
-    return chunk("IHDR", data);
+    return pngChunk("IHDR", data);
 }
 
 static SColor read(const std::string& png) {
@@ -44,7 +32,7 @@ static SColor read(const std::string& png) {
 }
 
 TEST(Color, bitDepthAndChannels) {
-    const auto COLOR = read(std::string{SIGNATURE} + ihdr(16, 2) + chunk("IEND", ""));
+    const auto COLOR = read(std::string{SIGNATURE} + ihdr(16, 2) + pngChunk("IEND", ""));
 
     EXPECT_EQ(COLOR.bitDepth, 16);
     EXPECT_EQ(COLOR.channels, "RGB");
@@ -62,7 +50,7 @@ TEST(Color, hdrChunks) {
     appendU32(clli, 4'000'000);
     appendU32(clli, 1'000'000);
 
-    const auto COLOR = read(std::string{SIGNATURE} + ihdr(16, 2) + chunk("cICP", std::string{"\x09\x10\x00\x00", 4}) + chunk("mDCv", mdcv) + chunk("cLLi", clli));
+    const auto COLOR = read(std::string{SIGNATURE} + ihdr(16, 2) + pngChunk("cICP", std::string{"\x09\x10\x00\x00", 4}) + pngChunk("mDCv", mdcv) + pngChunk("cLLi", clli));
 
     ASSERT_TRUE(COLOR.cicp);
     EXPECT_EQ(COLOR.cicp->primaries, 9);
@@ -80,14 +68,14 @@ TEST(Color, hdrChunks) {
 
 // past the pixels, which can be a lot to go through
 TEST(Color, stopsAtThePixels) {
-    const auto COLOR = read(std::string{SIGNATURE} + ihdr(8, 6) + chunk("IDAT", std::string(100, '\0')) + chunk("cICP", std::string{"\x09\x10\x00\x01", 4}));
+    const auto COLOR = read(std::string{SIGNATURE} + ihdr(8, 6) + pngChunk("IDAT", std::string(100, '\0')) + pngChunk("cICP", std::string{"\x09\x10\x00\x01", 4}));
 
     EXPECT_EQ(COLOR.bitDepth, 8);
     EXPECT_FALSE(COLOR.cicp);
 }
 
 TEST(Color, skipsWhatItDoesntWant) {
-    const auto COLOR = read(std::string{SIGNATURE} + ihdr(8, 6) + chunk("tEXt", std::string(1000, 'a')) + chunk("cICP", std::string{"\x01\x0D\x00\x01", 4}));
+    const auto COLOR = read(std::string{SIGNATURE} + ihdr(8, 6) + pngChunk("tEXt", std::string(1000, 'a')) + pngChunk("cICP", std::string{"\x01\x0D\x00\x01", 4}));
 
     ASSERT_TRUE(COLOR.cicp);
     EXPECT_EQ(COLOR.cicp->transfer, 13);
@@ -99,5 +87,65 @@ TEST(Color, brokenFiles) {
     EXPECT_FALSE(read(std::string{SIGNATURE} + ihdr(16, 2).substr(0, 12)).bitDepth);
 
     // the wrong size
-    EXPECT_FALSE(read(std::string{SIGNATURE} + chunk("cICP", "\x09\x10")).cicp);
+    EXPECT_FALSE(read(std::string{SIGNATURE} + pngChunk("cICP", "\x09\x10")).cicp);
+}
+
+static SColor readIcc(const std::string& icc) {
+    SColor color;
+    readIccProfile(color, Bytes::span(icc));
+    return color;
+}
+
+// big endian UTF-16, each translation pointing to its text
+static std::string mluc(std::u16string_view text) {
+    std::string tag = std::string{"mluc"} + std::string(4, '\0');
+    appendU32(tag, 1);
+    appendU32(tag, 12);
+    tag += "enUS";
+    appendU32(tag, text.size() * 2);
+    appendU32(tag, 28);
+
+    for (const auto c : text) {
+        tag += sc<char>(c >> 8);
+        tag += sc<char>(c);
+    }
+
+    return tag;
+}
+
+TEST(Color, iccV4) {
+    const auto COLOR = readIcc(iccProfile({{"desc", mluc(u"Écran 😺")}, {"cicp", iccCicp(9, 16, true)}}));
+
+    EXPECT_EQ(COLOR.profile, "Écran 😺");
+
+    ASSERT_TRUE(COLOR.cicp);
+    EXPECT_EQ(COLOR.cicp->primaries, 9);
+    EXPECT_EQ(COLOR.cicp->transfer, 16);
+    EXPECT_TRUE(COLOR.cicp->fullRange);
+}
+
+TEST(Color, iccV2) {
+    std::string desc = std::string{"desc"} + std::string(4, '\0');
+    appendU32(desc, 8);
+    desc += std::string{"sRGB 2.1\0", 9};
+
+    EXPECT_EQ(readIcc(iccProfile({{"desc", desc}})).profile, "sRGB 2.1");
+}
+
+TEST(Color, brokenIccProfiles) {
+    EXPECT_EQ(readIcc("").profile, "");
+
+    // the text of the translation is past the tag
+    auto desc = mluc(u"Display P3");
+    desc.resize(desc.size() - 2);
+
+    // but the rest is still there
+    const auto COLOR = readIcc(iccProfile({{"desc", desc}, {"cicp", iccCicp(12, 13, true)}}));
+    EXPECT_EQ(COLOR.profile, "");
+    EXPECT_TRUE(COLOR.cicp);
+
+    // the tag is past the profile
+    auto icc = iccProfile({{"cicp", iccCicp(12, 13, true)}});
+    icc.resize(icc.size() - 1);
+    EXPECT_FALSE(readIcc(icc).cicp);
 }

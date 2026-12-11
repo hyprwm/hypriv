@@ -1,4 +1,5 @@
 #include "info/Details.hpp"
+#include "Bytes.hpp"
 
 #include <gtest/gtest.h>
 
@@ -87,6 +88,45 @@ TEST_F(CDetailsTest, readsTheColorOfPngs) {
 
     EXPECT_TRUE(DETAILS->color.bitDepth);
     EXPECT_FALSE(DETAILS->color.channels.empty());
+}
+
+// with an ICC profile saying it's PQ
+static void writePqPng(const std::filesystem::path& path) {
+    const auto IMAGE = Exiv2::ImageFactory::create(Exiv2::ImageType::png, path.string());
+    const auto ICC   = Bytes::iccProfile({{"cicp", Bytes::iccCicp(9, 16, true)}});
+
+    IMAGE->setIccProfile(Exiv2::DataBuf{Bytes::span(ICC).data(), ICC.size()});
+    IMAGE->writeMetadata();
+}
+
+TEST_F(CDetailsTest, readsTheColorProfile) {
+    const auto PATH = m_directory / "a.png";
+    writePqPng(PATH);
+
+    const auto DETAILS = readDetails(PATH);
+    ASSERT_TRUE(DETAILS) << DETAILS.error();
+
+    ASSERT_TRUE(DETAILS->color.cicp);
+    EXPECT_EQ(DETAILS->color.cicp->transfer, 16);
+}
+
+// the PNG says so
+TEST_F(CDetailsTest, pngCicpOverridesTheProfile) {
+    const auto PATH = m_directory / "a.png";
+    writePqPng(PATH);
+
+    // right after IHDR, with its length, type and CRC
+    constexpr size_t IHDR_END = Bytes::PNG_SIGNATURE.size() + 25;
+
+    std::string      png{std::istreambuf_iterator<char>{std::ifstream{PATH, std::ios::binary}.rdbuf()}, {}};
+    png.insert(IHDR_END, Bytes::pngChunk("cICP", std::string{"\x01\x0D\x00\x01", 4}));
+    std::ofstream{PATH, std::ios::binary} << png;
+
+    const auto DETAILS = readDetails(PATH);
+    ASSERT_TRUE(DETAILS) << DETAILS.error();
+
+    ASSERT_TRUE(DETAILS->color.cicp);
+    EXPECT_EQ(DETAILS->color.cicp->transfer, 13);
 }
 
 TEST_F(CDetailsTest, pathsAreAbsolute) {

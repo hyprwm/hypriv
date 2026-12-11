@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iosfwd>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace Info {
@@ -31,7 +32,10 @@ namespace Info {
         std::optional<uint8_t> bitDepth;
 
         // e.g. "RGB" or "Gray + alpha"
-        std::string                        channels;
+        std::string channels;
+
+        // the description of the ICC profile, e.g. "Display P3"
+        std::string                        profile;
 
         std::optional<SCicp>               cicp;
         std::optional<SMasteringLuminance> mastering;
@@ -40,4 +44,6 @@ namespace Info {
 
     // reads up to the pixels, not the whole file
     void readPngColor(SColor& color, std::istream& png);
+
+    void readIccProfile(SColor& color, std::span<const uint8_t> icc);
 }

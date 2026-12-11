@@ -46,10 +46,13 @@ static void addImageDetails(SDetails& details) {
         addMetadata(details, IMAGE->exifData(), IMAGE->exifData());
         addMetadata(details, IMAGE->iptcData(), IMAGE->exifData());
         addMetadata(details, IMAGE->xmpData(), IMAGE->exifData());
+
+        if (IMAGE->iccProfileDefined())
+            readIccProfile(details.color, {IMAGE->iccProfile().c_data(), IMAGE->iccProfile().size()});
     } catch (const Exiv2::Error& e) { g_logger->log(LOG_DEBUG, "exiv2 can't read {}: {}", details.path.string(), e.what()); }
 }
 
-// what exiv2 doesn't know
+// what exiv2 doesn't know. After the ICC profile, PNG's cICP overrides its own
 static void addPngDetails(SDetails& details) {
     if (details.mimeType != "image/png")
         return;
