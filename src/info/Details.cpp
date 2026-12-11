@@ -3,6 +3,7 @@
 #include "../helpers/Logger.hpp"
 
 #include <chrono>
+#include <fstream>
 #include <string_view>
 
 #include <exiv2/exiv2.hpp>
@@ -48,6 +49,15 @@ static void addImageDetails(SDetails& details) {
     } catch (const Exiv2::Error& e) { g_logger->log(LOG_DEBUG, "exiv2 can't read {}: {}", details.path.string(), e.what()); }
 }
 
+// what exiv2 doesn't know
+static void addPngDetails(SDetails& details) {
+    if (details.mimeType != "image/png")
+        return;
+
+    std::ifstream png{details.path, std::ios::binary};
+    readPngColor(details.color, png);
+}
+
 std::expected<SDetails, std::string> Info::readDetails(const std::filesystem::path& path) {
     std::error_code error;
     SDetails        details = {.path = std::filesystem::absolute(path, error)};
@@ -65,6 +75,7 @@ std::expected<SDetails, std::string> Info::readDetails(const std::filesystem::pa
     details.modified = std::chrono::system_clock::to_time_t(std::chrono::file_clock::to_sys(MODIFIED));
 
     addImageDetails(details);
+    addPngDetails(details);
 
     return details;
 }

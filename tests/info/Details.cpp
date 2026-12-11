@@ -78,6 +78,17 @@ TEST_F(CDetailsTest, readsAllTheMetadata) {
     EXPECT_EQ(TOOL->value, "hypriv");
 }
 
+TEST_F(CDetailsTest, readsTheColorOfPngs) {
+    const auto PATH = m_directory / "a.png";
+    Exiv2::ImageFactory::create(Exiv2::ImageType::png, PATH.string());
+
+    const auto DETAILS = readDetails(PATH);
+    ASSERT_TRUE(DETAILS) << DETAILS.error();
+
+    EXPECT_TRUE(DETAILS->color.bitDepth);
+    EXPECT_FALSE(DETAILS->color.channels.empty());
+}
+
 TEST_F(CDetailsTest, pathsAreAbsolute) {
     const auto PATH = m_directory / "a.jpg";
     Exiv2::ImageFactory::create(Exiv2::ImageType::jpeg, PATH.string());

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Color.hpp"
+
 #include <cstdint>
 #include <ctime>
 #include <expected>
@@ -32,6 +34,8 @@ namespace Info {
 
         // e.g. "image/jpeg". Empty if it's not known
         std::string mimeType;
+
+        SColor      color;
 
         // all there is, in the order of the file
         std::vector<SMetadatum> metadata;
