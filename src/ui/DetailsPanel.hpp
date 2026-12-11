@@ -31,7 +31,7 @@ namespace UI {
         std::vector<SDetailRow> rows;
     };
 
-    // the file, the image, then a section for each group of metadata, in the order they first appear in. Only what's known
+    // the file, the image, its color, then a section for each group of metadata, in the order they first appear in. Only what's known
     std::vector<SDetailSection> detailSections(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Hyprutils::Math::Vector2D>& pixelSize);
 }
 

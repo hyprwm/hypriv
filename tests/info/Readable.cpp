@@ -39,3 +39,19 @@ TEST(Readable, time) {
 
     EXPECT_EQ(readableTime(std::mktime(&local)), "2023-05-06 07:08");
 }
+
+TEST(Readable, codePoints) {
+    EXPECT_EQ(readablePrimaries(9), "BT.2020");
+    EXPECT_EQ(readablePrimaries(12), "Display P3");
+    EXPECT_EQ(readablePrimaries(200), "Unknown (200)");
+
+    EXPECT_EQ(readableTransfer(13), "sRGB");
+    EXPECT_EQ(readableTransfer(16), "PQ");
+    EXPECT_EQ(readableTransfer(2), "Unknown (2)");
+}
+
+TEST(Readable, luminance) {
+    EXPECT_EQ(readableLuminance(1000), "1000 nits");
+    EXPECT_EQ(readableLuminance(0.005), "0.005 nits");
+    EXPECT_EQ(readableLuminance(203.5), "203.5 nits");
+}

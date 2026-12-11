@@ -22,4 +22,13 @@ namespace Info {
 
     // e.g. "2023-05-06 07:08", in the local time
     std::string readableTime(std::time_t time);
+
+    // e.g. "BT.2020", for an H.273 code point. "Unknown (n)" if it's not known
+    std::string readablePrimaries(uint8_t primaries);
+
+    // e.g. "PQ", for an H.273 code point. "Unknown (n)" if it's not known
+    std::string readableTransfer(uint8_t transfer);
+
+    // e.g. "1000 nits", from cd/m²
+    std::string readableLuminance(double luminance);
 }

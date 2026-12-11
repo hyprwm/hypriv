@@ -41,6 +41,36 @@ static void      addMetadata(std::vector<UI::SDetailSection>& sections, const In
     }
 }
 
+static void addColor(std::vector<UI::SDetailSection>& sections, const Info::SColor& color) {
+    UI::SDetailSection section = {.title = "Color"};
+
+    if (color.bitDepth)
+        section.rows.emplace_back("Bit depth", std::format("{}-bit", *color.bitDepth));
+
+    if (!color.channels.empty())
+        section.rows.emplace_back("Channels", color.channels);
+
+    if (!color.profile.empty())
+        section.rows.emplace_back("Profile", color.profile);
+
+    if (color.cicp) {
+        section.rows.emplace_back("Primaries", Info::readablePrimaries(color.cicp->primaries));
+        section.rows.emplace_back("Transfer", Info::readableTransfer(color.cicp->transfer));
+        section.rows.emplace_back("Range", color.cicp->fullRange ? "Full" : "Limited");
+    }
+
+    if (color.mastering)
+        section.rows.emplace_back("Mastering luminance", std::format("{} – {}", Info::readableLuminance(color.mastering->min), Info::readableLuminance(color.mastering->max)));
+
+    if (color.lightLevel) {
+        section.rows.emplace_back("MaxCLL", Info::readableLuminance(color.lightLevel->maxCll));
+        section.rows.emplace_back("MaxFALL", Info::readableLuminance(color.lightLevel->maxFall));
+    }
+
+    if (!section.rows.empty())
+        sections.emplace_back(std::move(section));
+}
+
 std::vector<UI::SDetailSection> UI::detailSections(std::string_view name, const std::optional<Info::SDetails>& details, const std::optional<Vector2D>& pixelSize) {
     SDetailSection file  = {.title = "File", .rows = {{"Name", std::string{name}}}};
     SDetailSection image = {.title = "Image"};
@@ -62,8 +92,10 @@ std::vector<UI::SDetailSection> UI::detailSections(std::string_view name, const 
     if (!image.rows.empty())
         sections.emplace_back(std::move(image));
 
-    if (details)
+    if (details) {
+        addColor(sections, details->color);
         addMetadata(sections, *details);
+    }
 
     return sections;
 }

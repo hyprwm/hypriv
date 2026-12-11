@@ -20,7 +20,51 @@ constexpr auto       FORMATS = std::to_array<std::pair<std::string_view, std::st
     {"image/svg+xml", "SVG"},
 });
 
-std::string          Info::readableSize(uintmax_t bytes) {
+// ITU-T H.273
+constexpr auto PRIMARIES = std::to_array<std::pair<uint8_t, std::string_view>>({
+    {1, "BT.709"},
+    {4, "BT.470 M"},
+    {5, "BT.601 (625 lines)"},
+    {6, "BT.601 (525 lines)"},
+    {7, "SMPTE 240M"},
+    {8, "Generic film"},
+    {9, "BT.2020"},
+    {10, "CIE XYZ"},
+    {11, "DCI-P3"},
+    {12, "Display P3"},
+    {22, "EBU Tech 3213"},
+});
+
+constexpr auto TRANSFERS = std::to_array<std::pair<uint8_t, std::string_view>>({
+    {1, "BT.709"},
+    {4, "Gamma 2.2"},
+    {5, "Gamma 2.8"},
+    {6, "BT.601"},
+    {7, "SMPTE 240M"},
+    {8, "Linear"},
+    {9, "Logarithmic (100:1)"},
+    {10, "Logarithmic (316:1)"},
+    {11, "xvYCC"},
+    {12, "BT.1361"},
+    {13, "sRGB"},
+    {14, "BT.2020 (10-bit)"},
+    {15, "BT.2020 (12-bit)"},
+    {16, "PQ"},
+    {17, "SMPTE 428"},
+    {18, "HLG"},
+});
+
+template <typename T>
+static std::string readableCodePoint(const T& names, uint8_t code) {
+    for (const auto& [value, name] : names) {
+        if (value == code)
+            return std::string{name};
+    }
+
+    return std::format("Unknown ({})", code);
+}
+
+std::string Info::readableSize(uintmax_t bytes) {
     if (bytes < 1000)
         return std::format("{} B", bytes);
 
@@ -62,4 +106,16 @@ std::string Info::readableTime(std::time_t time) {
     result.resize(std::strftime(result.data(), result.size(), "%Y-%m-%d %H:%M", &local));
 
     return result;
+}
+
+std::string Info::readablePrimaries(uint8_t primaries) {
+    return readableCodePoint(PRIMARIES, primaries);
+}
+
+std::string Info::readableTransfer(uint8_t transfer) {
+    return readableCodePoint(TRANSFERS, transfer);
+}
+
+std::string Info::readableLuminance(double luminance) {
+    return std::format("{:g} nits", luminance);
 }

@@ -65,3 +65,48 @@ TEST(DetailsPanel, metadataIsGrouped) {
     EXPECT_EQ(labels(SECTIONS[1]), (std::vector<std::string>{"Manufacturer", "Model"}));
     EXPECT_EQ(SECTIONS[1].rows[1].value, "Cat");
 }
+
+TEST(DetailsPanel, color) {
+    const Info::SDetails DETAILS = {
+        .color =
+            {
+                .bitDepth   = 16,
+                .channels   = "RGB",
+                .profile    = "Rec. 2100 PQ",
+                .cicp       = Info::SCicp{.primaries = 9, .transfer = 16, .fullRange = true},
+                .mastering  = Info::SMasteringLuminance{.min = 0.005, .max = 1000},
+                .lightLevel = Info::SContentLightLevel{.maxCll = 400, .maxFall = 100},
+            },
+        .metadata = {{.family = "Exif", .group = "Image", .label = "Manufacturer", .value = "Hypr"}},
+    };
+
+    const auto SECTIONS = detailSections("c.png", DETAILS, std::nullopt);
+
+    ASSERT_EQ(titles(SECTIONS), (std::vector<std::string>{"File", "Color", "Exif · Image"}));
+
+    std::vector<std::pair<std::string, std::string>> rows;
+    for (const auto& r : SECTIONS[1].rows) {
+        rows.emplace_back(r.label, r.value);
+    }
+
+    EXPECT_EQ(rows,
+              (std::vector<std::pair<std::string, std::string>>{
+                  {"Bit depth", "16-bit"},
+                  {"Channels", "RGB"},
+                  {"Profile", "Rec. 2100 PQ"},
+                  {"Primaries", "BT.2020"},
+                  {"Transfer", "PQ"},
+                  {"Range", "Full"},
+                  {"Mastering luminance", "0.005 nits – 1000 nits"},
+                  {"MaxCLL", "400 nits"},
+                  {"MaxFALL", "100 nits"},
+              }));
+}
+
+TEST(DetailsPanel, onlyTheColorThatsKnown) {
+    const Info::SDetails DETAILS  = {.color = {.bitDepth = 8}};
+    const auto           SECTIONS = detailSections("c.png", DETAILS, std::nullopt);
+
+    ASSERT_EQ(titles(SECTIONS), (std::vector<std::string>{"File", "Color"}));
+    EXPECT_EQ(labels(SECTIONS[1]), (std::vector<std::string>{"Bit depth"}));
+}
